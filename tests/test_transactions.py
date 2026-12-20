@@ -93,6 +93,7 @@ def test_update_transaction_changes_amount_and_note(
 
     assert update_transaction(
         db_connection,
+        user_id,
         transaction_id,
         amount=25.0,
         note="Updated lunch",
@@ -122,9 +123,9 @@ def test_delete_transaction_removes_it_and_missing_id_returns_false(
         "2026-01-15",
     )
 
-    assert delete_transaction(db_connection, transaction_id)
+    assert delete_transaction(db_connection, user_id, transaction_id)
     assert list_transactions(db_connection, user_id) == []
-    assert not delete_transaction(db_connection, transaction_id)
+    assert not delete_transaction(db_connection, user_id, transaction_id)
 
 
 def test_list_transactions_returns_only_users_transactions(
@@ -438,7 +439,7 @@ def test_update_transaction_rejects_negative_amount_without_changing_data(
     )
 
     with pytest.raises(ValueError):
-        update_transaction(db_connection, transaction_id, amount=-5.0)
+        update_transaction(db_connection, user_id, transaction_id, amount=-5.0)
 
     row = db_connection.execute(
         "SELECT amount, note FROM transactions WHERE id = ?",
@@ -466,11 +467,130 @@ def test_update_transaction_rejects_invalid_date(
     )
 
     with pytest.raises(ValueError):
-        update_transaction(db_connection, transaction_id, date="2026-02-30")
+        update_transaction(
+            db_connection,
+            user_id,
+            transaction_id,
+            date="2026-02-30",
+        )
 
 
 def test_update_transaction_returns_false_for_missing_id(
     db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
 ) -> None:
     """Xác nhận sửa giao dịch không tồn tại trả về False."""
-    assert not update_transaction(db_connection, 99999, amount=20.0)
+    user_id, _ = user_data
+    assert not update_transaction(db_connection, user_id, 99999, amount=20.0)
+
+
+def test_add_category_trims_surrounding_whitespace(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """Xác nhận tên danh mục được cắt khoảng trắng ở hai đầu."""
+    user_id, _ = user_data
+    category_id = add_category(
+        db_connection,
+        user_id,
+        "  Thú cưng  ",
+        "expense",
+    )
+
+    row = db_connection.execute(
+        "SELECT name FROM categories WHERE id = ?",
+        (category_id,),
+    ).fetchone()
+    assert row is not None
+    assert row["name"] == "Thú cưng"
+
+
+def test_add_category_rejects_duplicate_name_after_trimming(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """Xác nhận tên trùng sau khi cắt khoảng trắng bị từ chối."""
+    user_id, _ = user_data
+    add_category(db_connection, user_id, "Thú cưng", "expense")
+
+    with pytest.raises(ValueError):
+        add_category(db_connection, user_id, "Thú cưng ", "expense")
+
+
+def test_rename_category_trims_surrounding_whitespace(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """Xác nhận tên mới được cắt khoảng trắng ở hai đầu."""
+    user_id, _ = user_data
+    category_id = add_category(
+        db_connection,
+        user_id,
+        "Thú cưng",
+        "expense",
+    )
+
+    assert rename_category(db_connection, category_id, "  Chăm sóc  ")
+    row = db_connection.execute(
+        "SELECT name FROM categories WHERE id = ?",
+        (category_id,),
+    ).fetchone()
+    assert row is not None
+    assert row["name"] == "Chăm sóc"
+
+
+def test_update_transaction_returns_false_for_another_user_without_changes(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """Xác nhận người dùng khác không thể sửa giao dịch."""
+    user_id, categories = user_data
+    other_user_id, _ = _create_user(db_connection, "bob")
+    transaction_id = add_transaction(
+        db_connection,
+        user_id,
+        categories["food"],
+        "expense",
+        12.5,
+        "Lunch",
+        "2026-01-15",
+    )
+
+    assert not update_transaction(
+        db_connection,
+        other_user_id,
+        transaction_id,
+        amount=50.0,
+    )
+    row = db_connection.execute(
+        "SELECT amount, note FROM transactions WHERE id = ?",
+        (transaction_id,),
+    ).fetchone()
+    assert row is not None
+    assert row["amount"] == 12.5
+    assert row["note"] == "Lunch"
+
+
+def test_delete_transaction_returns_false_for_another_user(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """Xác nhận người dùng khác không thể xóa giao dịch."""
+    user_id, categories = user_data
+    other_user_id, _ = _create_user(db_connection, "bob")
+    transaction_id = add_transaction(
+        db_connection,
+        user_id,
+        categories["food"],
+        "expense",
+        12.5,
+        "Lunch",
+        "2026-01-15",
+    )
+
+    assert not delete_transaction(db_connection, other_user_id, transaction_id)
+    row = db_connection.execute(
+        "SELECT id FROM transactions WHERE id = ?",
+        (transaction_id,),
+    ).fetchone()
+    assert row is not None
