@@ -106,16 +106,18 @@ Danh mục mặc định khi tạo tài khoản mới:
 ### 5.2 Quản lý thu nhập và chi tiêu (`transactions.py`)
 
 - `add_transaction(user_id, category_id, type, amount, note, date) -> int`
-- `update_transaction(transaction_id, **fields) -> bool`
-- `delete_transaction(transaction_id) -> bool`
+- `update_transaction(conn, user_id, transaction_id, **fields) -> bool`
+- `delete_transaction(conn, user_id, transaction_id) -> bool`
 - `list_transactions(user_id, start_date=None, end_date=None, category_id=None) -> list[dict]`
 - Kiểm tra dữ liệu đầu vào: số tiền lớn hơn 0, ngày đúng định dạng, danh mục thuộc đúng người dùng.
+- Giao dịch không thuộc `user_id` hoặc không tồn tại thì trả về `False`.
 - Sau mỗi thao tác thêm, sửa, xóa phải cập nhật lại inverted index và hash table trong bộ nhớ (xem mục 6).
 
 ### 5.3 Phân loại giao dịch
 
 - Mỗi giao dịch thuộc đúng một danh mục.
 - Người dùng có thể thêm, đổi tên, xóa danh mục tự tạo. Không cho xóa danh mục đang có giao dịch.
+- Tên danh mục được cắt khoảng trắng hai đầu trước khi kiểm tra trùng và lưu.
 
 ## 6. Tìm kiếm theo từ khóa (Chương 14)
 
