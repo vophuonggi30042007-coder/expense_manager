@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from search_index import (
+    SearchCache,
     add_to_index,
     add_to_tables,
     build_hash_tables,
@@ -396,3 +397,81 @@ def test_search_index_module_imports_sort_transactions() -> None:
             )
 
     assert imports_sort_function
+
+
+def test_search_cache_builds_from_transactions() -> None:
+    """Xác nhận cache khởi tạo index từ danh sách giao dịch."""
+    transactions = [
+        _make_transaction(1, 10, "Cà phê sáng"),
+        _make_transaction(2, 20, "Mua cà phê"),
+        _make_transaction(3, 10, "Trà sữa"),
+    ]
+    cache = SearchCache(transactions)
+
+    assert {transaction["id"] for transaction in cache.search("cà phê")} == {
+        1,
+        2,
+    }
+
+
+def test_search_cache_add_and_remove_updates_search_results() -> None:
+    """Xác nhận thêm và xóa cập nhật kết quả tìm kiếm ngay."""
+    cache = SearchCache()
+    transaction = _make_transaction(1, 10, "Cà phê sáng")
+
+    cache.add(transaction)
+    assert {item["id"] for item in cache.search("cà phê")} == {1}
+    assert cache.remove(1)
+    assert cache.search("cà phê") == []
+    assert not cache.remove(999)
+
+
+def test_search_cache_replace_updates_note_index() -> None:
+    """Xác nhận thay ghi chú gỡ khóa cũ và thêm khóa mới."""
+    cache = SearchCache([_make_transaction(1, 10, "ghi chú cũ")])
+
+    cache.replace(_make_transaction(1, 10, "ghi chú mới"))
+
+    assert cache.search("cũ") == []
+    assert {item["id"] for item in cache.search("mới")} == {1}
+
+
+def test_search_cache_replace_moves_transaction_between_categories() -> None:
+    """Xác nhận thay danh mục chuyển giao dịch sang bảng danh mục mới."""
+    cache = SearchCache([_make_transaction(1, 10, "Cà phê")])
+
+    cache.replace(_make_transaction(1, 20, "Cà phê"))
+
+    assert cache.get_by_category(10) == []
+    assert [item["id"] for item in cache.get_by_category(20)] == [1]
+
+
+def test_search_cache_matches_search_transactions() -> None:
+    """Xác nhận cache cho cùng kết quả với hàm tìm kiếm độc lập."""
+    transactions = [
+        _make_transaction(1, 10, "Cà phê sáng", "2026-01-05"),
+        _make_transaction(2, 10, "Cà phê", "2026-01-15"),
+        _make_transaction(3, 20, "Cà phê", "2026-01-20"),
+        _make_transaction(4, 10, "Mua sữa", "2026-01-16"),
+    ]
+    cache = SearchCache(transactions)
+    index = build_index(transactions)
+    category_table, id_table = build_hash_tables(transactions)
+
+    expected = search_transactions(
+        index,
+        category_table,
+        id_table,
+        query="cà phê",
+        category_id=10,
+        start_date="2026-01-01",
+        end_date="2026-01-31",
+    )
+    actual = cache.search(
+        query="cà phê",
+        category_id=10,
+        start_date="2026-01-01",
+        end_date="2026-01-31",
+    )
+
+    assert actual == expected
