@@ -109,10 +109,12 @@ def add_transaction(
 
 def update_transaction(
     conn: _sqlite3.Connection,
+    user_id: int,
     transaction_id: int,
     **fields: object,
 ) -> bool:
     """Cập nhật các trường cho phép của một giao dịch."""
+    _validate_id(user_id, "user_id")
     _validate_id(transaction_id, "transaction_id")
     unknown_fields = set(fields) - set(_UPDATE_COLUMNS)
     if unknown_fields:
@@ -121,8 +123,8 @@ def update_transaction(
 
     row = conn.execute(
         "SELECT user_id, category_id, type, amount, note, date "
-        "FROM transactions WHERE id = ?",
-        (transaction_id,),
+        "FROM transactions WHERE id = ? AND user_id = ?",
+        (transaction_id, user_id),
     ).fetchone()
     if row is None:
         return False
@@ -152,24 +154,28 @@ def update_transaction(
     columns = [column for column in _UPDATE_COLUMNS if column in fields]
     assignments = ", ".join(f"{column} = ?" for column in columns)
     parameters = tuple(values[column] for column in columns) + (transaction_id,)
+    parameters += (user_id,)
     with conn:
-        conn.execute(
-            f"UPDATE transactions SET {assignments} WHERE id = ?",
+        cursor = conn.execute(
+            f"UPDATE transactions SET {assignments} "
+            "WHERE id = ? AND user_id = ?",
             parameters,
         )
-    return True
+    return cursor.rowcount > 0
 
 
 def delete_transaction(
     conn: _sqlite3.Connection,
+    user_id: int,
     transaction_id: int,
 ) -> bool:
     """Xóa giao dịch và báo nếu mã không tồn tại."""
+    _validate_id(user_id, "user_id")
     _validate_id(transaction_id, "transaction_id")
     with conn:
         cursor = conn.execute(
-            "DELETE FROM transactions WHERE id = ?",
-            (transaction_id,),
+            "DELETE FROM transactions WHERE id = ? AND user_id = ?",
+            (transaction_id, user_id),
         )
     return cursor.rowcount > 0
 
@@ -222,6 +228,7 @@ def add_category(
     """Thêm danh mục tự tạo với key rỗng."""
     _validate_id(user_id, "user_id")
     _validate_category_name(name)
+    normalized_name = name.strip()
     _validate_type(type)
 
     user = conn.execute(
@@ -232,7 +239,7 @@ def add_category(
         raise ValueError("Người dùng không tồn tại.")
     duplicate = conn.execute(
         "SELECT id FROM categories WHERE user_id = ? AND name = ? AND type = ?",
-        (user_id, name, type),
+        (user_id, normalized_name, type),
     ).fetchone()
     if duplicate is not None:
         raise ValueError("Tên danh mục đã tồn tại.")
@@ -241,7 +248,7 @@ def add_category(
         cursor = conn.execute(
             "INSERT INTO categories (user_id, name, type, key) "
             "VALUES (?, ?, ?, NULL)",
-            (user_id, name, type),
+            (user_id, normalized_name, type),
         )
         category_id = cursor.lastrowid
     if category_id is None:
@@ -257,6 +264,7 @@ def rename_category(
     """Đổi tên danh mục nếu tên mới chưa được sử dụng."""
     _validate_id(category_id, "category_id")
     _validate_category_name(new_name)
+    normalized_name = new_name.strip()
 
     category = conn.execute(
         "SELECT user_id, type FROM categories WHERE id = ?",
@@ -267,7 +275,12 @@ def rename_category(
     duplicate = conn.execute(
         "SELECT id FROM categories "
         "WHERE user_id = ? AND name = ? AND type = ? AND id != ?",
-        (category["user_id"], new_name, category["type"], category_id),
+        (
+            category["user_id"],
+            normalized_name,
+            category["type"],
+            category_id,
+        ),
     ).fetchone()
     if duplicate is not None:
         raise ValueError("Tên danh mục đã tồn tại.")
@@ -275,7 +288,7 @@ def rename_category(
     with conn:
         cursor = conn.execute(
             "UPDATE categories SET name = ? WHERE id = ?",
-            (new_name, category_id),
+            (normalized_name, category_id),
         )
     return cursor.rowcount > 0
 
