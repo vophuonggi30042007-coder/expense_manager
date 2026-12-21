@@ -1,6 +1,8 @@
 import ast
 import random
 import unicodedata
+from collections.abc import ItemsView, Iterator, KeysView, ValuesView
+from datetime import date, timedelta
 from pathlib import Path
 
 import pytest
@@ -19,6 +21,26 @@ from search_index import (
     search_keyword,
     search_transactions,
 )
+
+
+class _NoScanDict(dict[int, object]):
+    """Dict proxy chặn các thao tác duyệt toàn bộ phần tử."""
+
+    def __iter__(self) -> Iterator[int]:
+        """Chặn duyệt trực tiếp các khóa."""
+        raise AssertionError("quét toàn bộ id_table")
+
+    def keys(self) -> KeysView[int]:
+        """Chặn lấy toàn bộ khóa."""
+        raise AssertionError("quét toàn bộ id_table")
+
+    def values(self) -> ValuesView[object]:
+        """Chặn lấy toàn bộ giá trị."""
+        raise AssertionError("quét toàn bộ id_table")
+
+    def items(self) -> ItemsView[int, object]:
+        """Chặn lấy toàn bộ cặp khóa-giá trị."""
+        raise AssertionError("quét toàn bộ id_table")
 
 
 def _make_transaction(
@@ -556,3 +578,75 @@ def test_search_cache_replace_updates_date_amount_and_date_filter() -> None:
         start_date="2026-01-01",
         end_date="2026-01-31",
     ) == []
+
+
+def test_search_transactions_does_not_scan_all_transactions_when_filtered() -> None:
+    """Xác nhận bộ lọc dùng index và bảng danh mục thay vì quét id_table."""
+    transactions = []
+    start_date = date(2026, 1, 1)
+    for transaction_id in range(200):
+        note = "cà phê" if transaction_id % 10 == 0 else "ghi chú thường"
+        transaction_date = start_date + timedelta(days=transaction_id % 28)
+        transactions.append(
+            _make_transaction(
+                transaction_id,
+                transaction_id % 4,
+                note,
+                transaction_date.isoformat(),
+            )
+        )
+
+    index = build_index(transactions)
+    category_table, id_table = build_hash_tables(transactions)
+    no_scan = _NoScanDict(id_table)
+    filters = (
+        {"query": "cà phê"},
+        {"category_id": 2},
+        {
+            "query": "cà phê",
+            "category_id": 0,
+            "start_date": "2026-01-05",
+            "end_date": "2026-01-20",
+        },
+    )
+
+    for filter_values in filters:
+        expected = search_transactions(
+            index,
+            category_table,
+            id_table,
+            **filter_values,
+        )
+        actual = search_transactions(
+            index,
+            category_table,
+            no_scan,
+            **filter_values,
+        )
+
+        assert [transaction["id"] for transaction in actual] == [
+            transaction["id"] for transaction in expected
+        ]
+
+
+def test_search_transactions_without_filters_returns_everything() -> None:
+    """Xác nhận không có bộ lọc thì trả toàn bộ giao dịch theo ngày giảm dần."""
+    transactions = [
+        _make_transaction(1, 10, "note", "2026-01-03"),
+        _make_transaction(2, 20, "note", "2026-01-01"),
+        _make_transaction(3, 10, "note", "2026-01-02"),
+        _make_transaction(4, 20, "note", "2026-01-03"),
+    ]
+    index = build_index(transactions)
+    category_table, id_table = build_hash_tables(transactions)
+
+    results = search_transactions(index, category_table, id_table)
+    expected = sorted(
+        transactions,
+        key=lambda transaction: transaction["date"],
+        reverse=True,
+    )
+
+    assert [transaction["id"] for transaction in results] == [
+        transaction["id"] for transaction in expected
+    ]
