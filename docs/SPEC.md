@@ -15,7 +15,7 @@
 
 ## 2. Công nghệ
 
-Python 3.10+, sqlite3, Tkinter, matplotlib (nhúng bằng FigureCanvasTkAgg), hashlib (SHA-256 kèm salt), csv, pytest. Không dùng framework nặng. Mỗi file tối đa khoảng 300 dòng.
+Python 3.10+, sqlite3, Tkinter, matplotlib (nhúng bằng FigureCanvasTkAgg), hashlib.pbkdf2_hmac (SHA-256) kèm salt ngẫu nhiên, so sánh bằng hmac.compare_digest, csv, pytest. Không dùng framework nặng. Mỗi file tối đa khoảng 300 dòng.
 
 ## 3. Cấu trúc thư mục
 
@@ -33,6 +33,9 @@ expense_manager/
 ├── ai_assistant.py
 ├── export.py
 ├── i18n.py
+├── seed_data.py       # dữ liệu mẫu để demo và benchmark
+├── settings.json      # ngôn ngữ cho màn hình đăng nhập
+├── requirements.txt
 ├── locales/           # vi.json, en.json, zh_TW.json
 ├── ui/
 └── tests/
