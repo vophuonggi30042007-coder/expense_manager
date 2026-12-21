@@ -23,14 +23,45 @@ def _normalize_question(text: str) -> str:
     return unicodedata.normalize("NFC", text).casefold()
 
 
-_COMPARE_KEYWORDS = tuple(map(_normalize_question, ("tháng trước", "last month", "上個月")))
-_BUDGET_KEYWORDS = tuple(map(_normalize_question, ("ngân sách", "budget", "預算")))
-_TOP_KEYWORDS = tuple(map(_normalize_question, ("chi nhiều nhất", "spent the most", "花最多")))
+_COMPARE_KEYWORDS = tuple(
+    map(
+        _normalize_question,
+        (
+            "tháng trước",
+            "last month",
+            "上個月",
+        ),
+    )
+)
+_BUDGET_KEYWORDS = tuple(
+    map(
+        _normalize_question,
+        (
+            "ngân sách",
+            "budget",
+            "預算",
+        ),
+    )
+)
+_TOP_KEYWORDS = tuple(
+    map(
+        _normalize_question,
+        (
+            "chi nhiều nhất",
+            "spent the most",
+            "花最多",
+        ),
+    )
+)
 
 
 def _validate_user_id(user_id: object) -> None:
     """Kiểm tra mã người dùng là số nguyên dương."""
-    if isinstance(user_id, bool) or not isinstance(user_id, int) or user_id <= 0:
+    if (
+        isinstance(user_id, bool)
+        or not isinstance(user_id, int)
+        or user_id <= 0
+    ):
         raise ValueError("user_id phải là số nguyên dương.")
 
 
@@ -47,7 +78,10 @@ def _resolve_today(today: object) -> date:
     """Kiểm tra ngày chỉ định hoặc trả về ngày hiện tại."""
     if today is None:
         return date.today()
-    if not isinstance(today, str) or re.fullmatch(_DATE_PATTERN, today) is None:
+    if (
+        not isinstance(today, str)
+        or re.fullmatch(_DATE_PATTERN, today) is None
+    ):
         raise ValueError("today phải có định dạng YYYY-MM-DD hợp lệ.")
     try:
         return datetime.strptime(today, "%Y-%m-%d").date()
@@ -102,7 +136,14 @@ def _add_alert(
         values["category"] = _category_label(key, name)
     message = t(message_key, **values)
     alerts.append(
-        (_SEVERITY_RANK[severity], int(rule[1:]), category_id, rule, severity, message)
+        (
+            _SEVERITY_RANK[severity],
+            int(rule[1:]),
+            category_id,
+            rule,
+            severity,
+            message,
+        )
     )
 
 
@@ -119,7 +160,12 @@ def analyze(
     current_day = _resolve_today(today)
 
     current_expenses = total_by_category(conn, user_id, month, "expense")
-    previous_expenses = total_by_category(conn, user_id, _previous_month(month), "expense")
+    previous_expenses = total_by_category(
+        conn,
+        user_id,
+        _previous_month(month),
+        "expense",
+    )
     budget_statuses = get_budget_status(conn, user_id, month)
     summary = monthly_summary(conn, user_id, month)
     alerts: list[tuple[int, int, int, str, str, str]] = []
@@ -174,7 +220,10 @@ def analyze(
         )
 
     if month == current_day.strftime("%Y-%m"):
-        days_in_month = calendar.monthrange(current_day.year, current_day.month)[1]
+        days_in_month = calendar.monthrange(
+            current_day.year,
+            current_day.month,
+        )[1]
         elapsed_days = Decimal(current_day.day)
         month_days = Decimal(days_in_month)
         for status in budget_statuses:

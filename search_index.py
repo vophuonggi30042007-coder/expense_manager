@@ -72,7 +72,8 @@ def add_to_index(
 ) -> None:
     """Thêm mã giao dịch vào các khóa của ghi chú."""
     transaction_id = transaction["id"]
-    # Inverted index ánh xạ mỗi khóa ghi chú sang tập mã giao dịch chứa khóa đó.
+    # Inverted index ánh xạ mỗi khóa ghi chú sang tập mã giao dịch
+    # chứa khóa đó.
     for token in normalize(transaction.get("note")):
         index.setdefault(token, set()).add(transaction_id)
 

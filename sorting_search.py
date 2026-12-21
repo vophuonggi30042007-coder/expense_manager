@@ -20,7 +20,8 @@ def sort_transactions(
         if len(items) <= 1:
             return items.copy()
 
-        # Chia danh sách thành hai nửa cho đến khi mỗi nửa có tối đa một phần tử.
+        # Chia danh sách thành hai nửa cho đến khi mỗi nửa có tối đa
+        # một phần tử.
         middle = len(items) // 2
         left = merge_sort(items[:middle])
         right = merge_sort(items[middle:])

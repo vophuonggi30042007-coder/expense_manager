@@ -111,7 +111,10 @@ def format_money(amount: float) -> str:
 
 def format_date(date_str: str) -> str:
     """Định dạng ngày YYYY-MM-DD theo ngôn ngữ hiện tại."""
-    if not isinstance(date_str, str) or _DATE_PATTERN.fullmatch(date_str) is None:
+    if (
+        not isinstance(date_str, str)
+        or _DATE_PATTERN.fullmatch(date_str) is None
+    ):
         raise ValueError("Ngày phải có định dạng YYYY-MM-DD.")
     try:
         parsed_date = datetime.strptime(date_str, "%Y-%m-%d")

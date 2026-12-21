@@ -164,7 +164,10 @@ def update_transaction(
 
     columns = [column for column in _UPDATE_COLUMNS if column in fields]
     assignments = ", ".join(f"{column} = ?" for column in columns)
-    parameters = tuple(values[column] for column in columns) + (transaction_id,)
+    parameters = (
+        tuple(values[column] for column in columns)
+        + (transaction_id,)
+    )
     parameters += (user_id,)
     with conn:
         cursor = conn.execute(
@@ -215,7 +218,11 @@ def list_transactions(
         _validate_date(start_date)
     if end_date is not None:
         _validate_date(end_date)
-    if start_date is not None and end_date is not None and start_date > end_date:
+    if (
+        start_date is not None
+        and end_date is not None
+        and start_date > end_date
+    ):
         raise ValueError("Ngày bắt đầu không được sau ngày kết thúc.")
     if category_id is not None:
         _validate_id(category_id, "category_id")
@@ -281,7 +288,8 @@ def add_category(
     if user is None:
         raise ValueError("Người dùng không tồn tại.")
     duplicate = conn.execute(
-        "SELECT id FROM categories WHERE user_id = ? AND name = ? AND type = ?",
+        "SELECT id FROM categories WHERE user_id = ? "
+        "AND name = ? AND type = ?",
         (user_id, normalized_name, type),
     ).fetchone()
     if duplicate is not None:
@@ -363,5 +371,7 @@ def delete_category(
                 (category_id,),
             )
     except _sqlite3.IntegrityError as error:
-        raise ValueError("Không thể xóa danh mục đang được sử dụng.") from error
+        raise ValueError(
+            "Không thể xóa danh mục đang được sử dụng."
+        ) from error
     return cursor.rowcount > 0
