@@ -189,28 +189,134 @@ def search_transactions(
     start_date: str | None = None,
     end_date: str | None = None,
 ) -> list[_Transaction]:
-    """Kết hợp bộ lọc index, danh mục và ngày rồi sắp xếp kết quả."""
-    candidate_ids = set(id_table)
+    """Lọc trên k ứng viên rồi sắp xếp trong O(k log k) khi có bộ lọc."""
+    query_tokens = normalize(query)
+    if query_tokens:
+        candidate_ids = list(search_keyword(index, query))
+        if not candidate_ids:
+            return []
+        if category_id is not None:
+            candidate_ids = [
+                transaction_id
+                for transaction_id in candidate_ids
+                if transaction_id in id_table
+                and id_table[transaction_id]["category_id"] == category_id
+            ]
+    elif category_id is not None:
+        candidate_ids = list(category_table.get(category_id, []))
+    else:
+        candidate_ids = list(id_table)
 
-    if query is not None and normalize(query):
-        candidate_ids.intersection_update(search_keyword(index, query))
-    if category_id is not None:
-        candidate_ids.intersection_update(category_table.get(category_id, []))
     if start_date is not None or end_date is not None:
-        date_ids = {
-            transaction_id
-            for transaction_id, transaction in id_table.items()
-            if (start_date is None or transaction["date"] >= start_date)
-            and (end_date is None or transaction["date"] <= end_date)
-        }
-        candidate_ids.intersection_update(date_ids)
+        date_filtered_ids: list[int] = []
+        for transaction_id in candidate_ids:
+            if transaction_id not in id_table:
+                continue
+            transaction_date = id_table[transaction_id]["date"]
+            if start_date is not None and transaction_date < start_date:
+                continue
+            if end_date is not None and transaction_date > end_date:
+                continue
+            date_filtered_ids.append(transaction_id)
+        candidate_ids = date_filtered_ids
 
     if not candidate_ids:
         return []
 
     matches = [
-        transaction
-        for transaction_id, transaction in id_table.items()
-        if transaction_id in candidate_ids
+        id_table[transaction_id]
+        for transaction_id in candidate_ids
+        if transaction_id in id_table
     ]
     return sort_transactions(matches, "date", reverse=True)
+
+
+class SearchCache:
+    """Giữ index và bảng băm trong bộ nhớ cho một tập giao dịch."""
+
+    def __init__(
+        self,
+        transactions: list[_Transaction] | None = None,
+    ) -> None:
+        """Sao chép và lập cache từ danh sách giao dịch ban đầu."""
+        initial_transactions = [
+            dict(transaction) for transaction in (transactions or [])
+        ]
+        self.index = build_index(initial_transactions)
+        self.category_table, self.id_table = build_hash_tables(
+            initial_transactions
+        )
+
+    def add(self, transaction: _Transaction) -> None:
+        """Thêm bản sao giao dịch hoặc thay thế nếu mã đã tồn tại."""
+        transaction_id = transaction["id"]
+        if transaction_id in self.id_table:
+            self.replace(transaction)
+            return
+
+        stored_transaction = dict(transaction)
+        add_to_index(self.index, stored_transaction)
+        add_to_tables(
+            self.category_table,
+            self.id_table,
+            stored_transaction,
+        )
+
+    def remove(self, transaction_id: int) -> bool:
+        """Xóa giao dịch đang lưu khỏi index và hai bảng băm."""
+        stored_transaction = self.id_table.get(transaction_id)
+        if stored_transaction is None:
+            return False
+
+        remove_from_index(self.index, stored_transaction)
+        return remove_from_tables(
+            self.category_table,
+            self.id_table,
+            transaction_id,
+        )
+
+    def replace(self, transaction: _Transaction) -> None:
+        """Gỡ bản ghi đang lưu rồi thêm bản sao dữ liệu mới."""
+        transaction_id = transaction["id"]
+        if transaction_id in self.id_table:
+            self.remove(transaction_id)
+        self.add(dict(transaction))
+
+    def search(
+        self,
+        query: str | None = None,
+        category_id: int | None = None,
+        start_date: str | None = None,
+        end_date: str | None = None,
+    ) -> list[_Transaction]:
+        """Tìm giao dịch và trả danh sách các bản sao."""
+        transactions = search_transactions(
+            self.index,
+            self.category_table,
+            self.id_table,
+            query=query,
+            category_id=category_id,
+            start_date=start_date,
+            end_date=end_date,
+        )
+        return [dict(transaction) for transaction in transactions]
+
+    def get_by_id(
+        self,
+        transaction_id: int,
+    ) -> _Transaction | None:
+        """Lấy bản sao giao dịch theo mã."""
+        transaction = get_by_id(self.id_table, transaction_id)
+        return dict(transaction) if transaction is not None else None
+
+    def get_by_category(
+        self,
+        category_id: int,
+    ) -> list[_Transaction]:
+        """Lấy danh sách bản sao giao dịch theo danh mục."""
+        transactions = get_by_category(
+            self.category_table,
+            self.id_table,
+            category_id,
+        )
+        return [dict(transaction) for transaction in transactions]
