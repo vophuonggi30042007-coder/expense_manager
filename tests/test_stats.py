@@ -151,6 +151,30 @@ def test_total_by_category_orders_totals_then_category_id(
     assert [row[3] for row in results] == [30.0, 20.0, 20.0]
 
 
+def test_total_by_category_ties_use_rounded_totals(
+    db_connection: sqlite3.Connection,
+) -> None:
+    """Xác nhận tổng 0.3 bằng nhau xếp theo mã danh mục sau khi làm tròn."""
+    init_db(db_connection)
+    user_id = _create_user(db_connection)
+    category_a = _create_category(db_connection, user_id, "A", "expense")
+    category_b = _create_category(db_connection, user_id, "B", "expense")
+    _add_transaction(
+        db_connection, user_id, category_a, "expense", 0.3, "2026-01-10"
+    )
+    _add_transaction(
+        db_connection, user_id, category_b, "expense", 0.1, "2026-01-11"
+    )
+    _add_transaction(
+        db_connection, user_id, category_b, "expense", 0.2, "2026-01-12"
+    )
+
+    results = total_by_category(db_connection, user_id, "2026-01")
+
+    assert [row[0] for row in results] == [category_a, category_b]
+    assert [row[3] for row in results] == [0.3, 0.3]
+
+
 def test_statistics_isolate_users_and_periods(
     db_connection: sqlite3.Connection,
 ) -> None:
