@@ -196,12 +196,21 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - `ask(conn, user_id, question, *, today=None) -> str`: không phân biệt hoa thường, khớp từ khóa của cả ba ngôn ngữ. `today` là chuỗi `YYYY-MM-DD`, mặc định là ngày hiện tại; tháng hiện tại lấy từ `today`.
 - Ưu tiên câu hỏi so sánh tháng trước (`tháng trước` / `last month` / `上個月`), trả `answer.compare` cho danh mục có thay đổi lớn nhất; tiếp theo là câu hỏi ngân sách (`ngân sách` / `budget` / `預算`), trả một dòng `answer.remaining_budget` cho mỗi danh mục có ngân sách trong tháng hiện tại; tiếp theo là câu hỏi chi nhiều nhất (`chi nhiều nhất` / `spent the most` / `花最多`), trả `answer.top_category`. Trường hợp khác trả `answer.unknown`.
 - `ask` nhận từ khóa của cả ba ngôn ngữ bất kể ngôn ngữ giao diện hiện tại; câu trả lời theo ngôn ngữ hiện tại. `question` không phải chuỗi thì ném `ValueError`.
-- Không có dữ liệu để trả lời (tháng hiện tại không có chi tiêu, không có ngân sách, hoặc không danh mục nào có tổng chi tháng trước lớn hơn 0) thì `ask` trả `t("chart.no_data")`.
+- Câu hỏi chi nhiều nhất trả `t("chart.no_data")` khi tháng hiện tại không có chi tiêu. Câu hỏi ngân sách trả `t("chart.no_data")` khi tháng hiện tại không có ngân sách nào; danh mục có ngân sách nhưng chưa chi vẫn hiển thị hạn mức còn nguyên. Câu hỏi so sánh trả `t("chart.no_data")` khi không danh mục nào có tổng chi tháng trước lớn hơn 0; nếu tháng hiện tại không chi thì tổng chi tháng này của danh mục là 0 và mức giảm là 100%.
 - `answer.compare`: xét danh mục có tổng chi tháng trước lớn hơn 0, chọn danh mục có thay đổi phần trăm tuyệt đối lớn nhất so với tháng hiện tại; hòa điểm lấy `category_id` nhỏ hơn. `{direction}` là `t("answer.up")` hoặc `t("answer.down")`; `{percent}` là giá trị tuyệt đối làm tròn 1 chữ số; `{category}` là nhãn danh mục. `answer.top_category`: `{amount}` = `format_money(tổng chi)`, `{percent}` = tỷ lệ trên tổng chi tháng làm tròn 1 chữ số. Nhãn danh mục: `t("category." + key)` nếu key khác `None`, ngược lại tên lưu trong database.
 
 ## 12. export.py
 
-`export_csv(conn, user_id, month, path)`: ngày, loại, danh mục, số tiền, ghi chú; mã hóa utf-8-sig. Tùy chọn thêm bảng tổng hợp.
+- `export_csv(conn, user_id, path, *, month=None) -> int`: ghi file CSV và trả số dòng dữ liệu đã ghi, không tính dòng tiêu đề.
+- Cột và thứ tự: `date`, `type`, `category`, `amount`, `note`. Bảng `transactions` có cột ghi chú tên `note`; dòng tiêu đề cố định bằng tiếng Anh, không dịch.
+- Cột `type` ghi giá trị gốc `income` hoặc `expense`, không dịch. Cột `note` là `NULL` thì ghi chuỗi rỗng.
+- Dùng module `csv`, mã hóa `utf-8-sig`, mở file với `newline=""`; ghi đè nếu file đã tồn tại. Thư mục không tồn tại thì để `FileNotFoundError` tự nổi lên, không tự tạo thư mục.
+- `path` nhận `str` hoặc `pathlib.Path`. Không có giao dịch nào khớp thì vẫn tạo file chỉ có dòng tiêu đề và trả `0`.
+- Chỉ xuất giao dịch của `user_id`; module chỉ đọc database. `user_id` phải là số nguyên dương, không phải `bool`, sai thì ném `ValueError`.
+- `month=None` xuất tất cả giao dịch của người dùng. Nếu `month` có giá trị thì phải khớp `^[0-9]{4}-(0[1-9]|1[0-2])$`; sai thì ném `ValueError` trước khi mở file. Lọc theo tháng bằng `BETWEEN` trên ngày ISO, từ `YYYY-MM-01` đến `YYYY-MM-31`, như `stats.py`.
+- Sắp xếp dòng theo `date` tăng dần, rồi `id` tăng dần.
+- `category` là `t("category." + key)` nếu key khác `None`, ngược lại là tên đã lưu. `amount` định dạng bằng `f"{amount:.2f}"`.
+- Chống CSV injection: nếu ô chữ `category` hoặc `note` bắt đầu bằng `=`, `+`, `-`, `@`, tab hoặc xuống dòng (`\n` hoặc `\r`) thì thêm dấu nháy đơn `'` vào đầu. Không đổi ô `amount` và `date`.
 
 ## 13. Đa ngôn ngữ (vi, en, zh_TW)
 
