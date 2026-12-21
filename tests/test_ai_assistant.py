@@ -798,6 +798,36 @@ def test_ask_budget_returns_one_localized_line_per_current_budget(
     )
 
 
+def test_ask_budget_without_spending_shows_full_limit(
+    db_connection: sqlite3.Connection,
+    restore_language: None,
+) -> None:
+    """Xác nhận ngân sách không có chi tiêu vẫn hiển thị toàn hạn mức."""
+    user_id = _create_user(db_connection)
+    food_id = _create_category(
+        db_connection,
+        user_id,
+        "Food",
+        key="food",
+    )
+    set_budget(db_connection, user_id, food_id, "2026-01", 100.0)
+    set_language("vi")
+
+    answer = ask(
+        db_connection,
+        user_id,
+        "budget",
+        today="2026-01-20",
+    )
+
+    assert answer == _expected_budget_answer(
+        db_connection,
+        user_id,
+        "2026-01",
+    )
+    assert answer != t("chart.no_data")
+
+
 @pytest.mark.parametrize(
     ("language", "question"),
     [
@@ -830,6 +860,37 @@ def test_ask_compare_returns_largest_absolute_change(
         category=t("category.food"),
         direction=t(f"answer.{trend}"),
         percent=50.0,
+    )
+
+
+def test_ask_compare_when_current_month_has_no_expense(
+    db_connection: sqlite3.Connection,
+    restore_language: None,
+) -> None:
+    """Xác nhận tháng không chi được so với tổng chi tháng trước."""
+    user_id = _create_user(db_connection)
+    food_id = _create_category(db_connection, user_id, "Food", key="food")
+    set_language("vi")
+    _add_transaction(
+        db_connection,
+        user_id,
+        food_id,
+        100.0,
+        "2025-12-10",
+    )
+
+    answer = ask(
+        db_connection,
+        user_id,
+        "last month",
+        today="2026-01-20",
+    )
+
+    assert answer == t(
+        "answer.compare",
+        category=t("category.food"),
+        direction=t("answer.down"),
+        percent=100.0,
     )
 
 
