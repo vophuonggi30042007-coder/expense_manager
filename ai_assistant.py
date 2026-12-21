@@ -206,8 +206,6 @@ def _compare_answer(
 ) -> str:
     """Tạo câu trả lời so sánh với tháng trước."""
     current_rows = total_by_category(conn, user_id, current_month, "expense")
-    if not current_rows:
-        return t("chart.no_data")
     previous_rows = total_by_category(
         conn, user_id, _previous_month(current_month), "expense"
     )
@@ -259,9 +257,8 @@ def ask(
         return _compare_answer(conn, user_id, current_month)
 
     if any(keyword in normalized_question for keyword in _BUDGET_KEYWORDS):
-        current_expenses = total_by_category(conn, user_id, current_month, "expense")
         statuses = get_budget_status(conn, user_id, current_month)
-        if not current_expenses or not statuses:
+        if not statuses:
             return t("chart.no_data")
         return "\n".join(
             t(
