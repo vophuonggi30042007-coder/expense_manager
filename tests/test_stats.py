@@ -128,9 +128,24 @@ def test_total_by_category_orders_totals_then_category_id(
     """Xác nhận tổng lớn hơn đứng trước và hòa điểm theo mã danh mục."""
     init_db(db_connection)
     user_id = _create_user(db_connection)
-    first_category = _create_category(db_connection, user_id, "First", "expense")
-    second_category = _create_category(db_connection, user_id, "Second", "expense")
-    third_category = _create_category(db_connection, user_id, "Third", "expense")
+    first_category = _create_category(
+        db_connection,
+        user_id,
+        "First",
+        "expense",
+    )
+    second_category = _create_category(
+        db_connection,
+        user_id,
+        "Second",
+        "expense",
+    )
+    third_category = _create_category(
+        db_connection,
+        user_id,
+        "Third",
+        "expense",
+    )
     _add_transaction(
         db_connection, user_id, first_category, "expense", 20.0, "2026-01-01"
     )

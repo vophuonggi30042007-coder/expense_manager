@@ -184,7 +184,8 @@ def test_add_to_index_updates_immediately_and_accepts_none_note() -> None:
     assert search_keyword(index, "cà phê") == {1}
 
 
-def test_remove_from_index_removes_empty_keys_and_preserves_other_items() -> None:
+def test_remove_from_index_removes_empty_keys_and_preserves_other_items(
+) -> None:
     """Xác nhận xóa index bỏ khóa mồ côi và giữ giao dịch còn lại."""
     first = _make_transaction(1, 1, "alpha shared")
     second = _make_transaction(2, 1, "shared beta")
@@ -283,7 +284,9 @@ def test_search_transactions_combines_filters_and_sorts_by_date() -> None:
     )
 
     assert [transaction["id"] for transaction in filtered] == [4, 2, 1]
-    assert [transaction["id"] for transaction in category_only] == [6, 4, 5, 2, 1]
+    assert [
+        transaction["id"] for transaction in category_only
+    ] == [6, 4, 5, 2, 1]
 
 
 def test_search_keyword_matches_brute_force_for_random_notes() -> None:
@@ -370,7 +373,8 @@ def test_search_transactions_ignores_empty_queries(
     assert [transaction["id"] for transaction in results] == [6, 4, 5, 2, 1]
 
 
-def test_search_transactions_returns_empty_for_missing_query_or_category() -> None:
+def test_search_transactions_returns_empty_for_missing_query_or_category(
+) -> None:
     """Xác nhận query không khớp và danh mục vắng đều cho kết quả rỗng."""
     transactions = [_make_transaction(1, 10, "Cà phê", "2026-01-15")]
     index = build_index(transactions)
@@ -409,7 +413,10 @@ def test_search_index_module_imports_sort_transactions() -> None:
     imports_sort_function = False
 
     for node in ast.walk(syntax_tree):
-        if isinstance(node, ast.ImportFrom) and node.module == "sorting_search":
+        if (
+            isinstance(node, ast.ImportFrom)
+            and node.module == "sorting_search"
+        ):
             imports_sort_function = imports_sort_function or any(
                 alias.name == "sort_transactions" for alias in node.names
             )
@@ -580,7 +587,8 @@ def test_search_cache_replace_updates_date_amount_and_date_filter() -> None:
     ) == []
 
 
-def test_search_transactions_does_not_scan_all_transactions_when_filtered() -> None:
+def test_search_transactions_does_not_scan_all_transactions_when_filtered(
+) -> None:
     """Xác nhận bộ lọc dùng index và bảng danh mục thay vì quét id_table."""
     transactions = []
     start_date = date(2026, 1, 1)
@@ -630,7 +638,10 @@ def test_search_transactions_does_not_scan_all_transactions_when_filtered() -> N
 
 
 def test_search_transactions_without_filters_returns_everything() -> None:
-    """Xác nhận không có bộ lọc thì trả toàn bộ giao dịch theo ngày giảm dần."""
+    (
+        """Xác nhận không có bộ lọc thì trả toàn bộ giao dịch theo ngày """
+        """giảm dần."""
+    )
     transactions = [
         _make_transaction(1, 10, "note", "2026-01-03"),
         _make_transaction(2, 20, "note", "2026-01-01"),

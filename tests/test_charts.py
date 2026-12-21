@@ -61,14 +61,17 @@ def test_pie_chart_uses_translated_category_labels(
         "Title",
     )
 
-    assert any(text.get_text() == expected_label for text in figure.axes[0].texts)
+    assert any(
+        text.get_text() == expected_label for text in figure.axes[0].texts
+    )
     assert any(
         text.get_text() == "Danh mục tự tạo"
         for text in figure.axes[0].texts
     )
 
 
-def test_plot_category_pie_returns_figure_with_one_wedge_per_category() -> None:
+def test_plot_category_pie_returns_figure_with_one_wedge_per_category(
+) -> None:
     """Xác nhận biểu đồ tròn có một Figure, Axes và wedge cho mỗi danh mục."""
     figure = charts.plot_category_pie(
         [("A", 30.0), ("B", 20.0), ("C", 50.0)],
@@ -77,10 +80,13 @@ def test_plot_category_pie_returns_figure_with_one_wedge_per_category() -> None:
 
     assert isinstance(figure, Figure)
     assert len(figure.axes) == 1
-    assert sum(isinstance(patch, Wedge) for patch in figure.axes[0].patches) == 3
+    assert sum(
+        isinstance(patch, Wedge) for patch in figure.axes[0].patches
+    ) == 3
 
 
-def test_plot_category_pie_shows_percentages_and_explodes_largest_wedge() -> None:
+def test_plot_category_pie_shows_percentages_and_explodes_largest_wedge(
+) -> None:
     """Xác nhận nhãn phần trăm và lát lớn nhất được tách khỏi tâm."""
     figure = charts.plot_category_pie(
         [("A", 30.0), ("B", 20.0), ("C", 50.0)],
@@ -105,7 +111,9 @@ def test_plot_category_pie_shows_translated_message_when_empty(
 
     assert isinstance(figure, Figure)
     assert len(figure.axes) == 1
-    assert not any(isinstance(patch, Wedge) for patch in figure.axes[0].patches)
+    assert not any(
+        isinstance(patch, Wedge) for patch in figure.axes[0].patches
+    )
     assert any(
         text.get_text() == t("chart.no_data")
         for text in figure.axes[0].texts
@@ -163,7 +171,9 @@ def test_charts_module_does_not_import_pyplot_or_call_show() -> None:
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            assert all(alias.name != "matplotlib.pyplot" for alias in node.names)
+            assert all(
+                alias.name != "matplotlib.pyplot" for alias in node.names
+            )
         elif isinstance(node, ast.ImportFrom):
             assert node.module != "matplotlib.pyplot"
         elif isinstance(node, ast.Call):
@@ -179,7 +189,10 @@ def test_charts_module_does_not_import_pyplot_or_call_show() -> None:
 def test_chinese_labels_use_configured_fonts_without_missing_glyph_warning(
     restore_language: None,
 ) -> None:
-    """Xác nhận font chữ Hán được dùng và vẽ không phát cảnh báo thiếu glyph."""
+    (
+        """Xác nhận font chữ Hán được dùng và vẽ không phát cảnh báo """
+        """thiếu glyph."""
+    )
     font_lists = [
         value
         for name, value in vars(charts).items()

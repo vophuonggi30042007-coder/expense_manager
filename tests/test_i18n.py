@@ -25,7 +25,11 @@ def reset_language_after_test() -> Iterator[None]:
 
 def _load_locale(code: str) -> dict[str, str]:
     """Đọc dữ liệu JSON của một ngôn ngữ."""
-    locale_path = Path(__file__).resolve().parents[1] / "locales" / f"{code}.json"
+    locale_path = (
+        Path(__file__).resolve().parents[1]
+        / "locales"
+        / f"{code}.json"
+    )
     with locale_path.open(encoding="utf-8") as locale_file:
         return json.load(locale_file)
 
@@ -145,7 +149,12 @@ def test_vietnamese_placeholders_exist_in_other_locales() -> None:
     traditional_chinese = _load_locale("zh_TW")
 
     for key, vietnamese_text in vietnamese.items():
-        placeholders = set(re.findall(r"\{([A-Za-z_][A-Za-z0-9_]*)\}", vietnamese_text))
+        placeholders = set(
+            re.findall(
+                r"\{([A-Za-z_][A-Za-z0-9_]*)\}",
+                vietnamese_text,
+            )
+        )
         english_placeholders = set(
             re.findall(r"\{([A-Za-z_][A-Za-z0-9_]*)\}", english[key])
         )
@@ -159,7 +168,8 @@ def test_vietnamese_placeholders_exist_in_other_locales() -> None:
         assert placeholders <= chinese_placeholders, key
 
 
-def test_set_language_rejects_unknown_code_without_changing_current_language() -> None:
+def test_set_language_rejects_unknown_code_without_changing_current_language(
+) -> None:
     """Xác nhận mã không hợp lệ không làm đổi ngôn ngữ hiện tại."""
     set_language("en")
 

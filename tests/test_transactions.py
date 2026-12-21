@@ -656,7 +656,9 @@ def test_update_transaction_updates_cached_note_and_category(
         category_id=categories["transport"],
     )
     assert cache.get_by_category(categories["food"]) == []
-    assert [item["id"] for item in cache.get_by_category(categories["transport"])] == [
+    assert [
+        item["id"] for item in cache.get_by_category(categories["transport"])
+    ] == [
         transaction_id,
     ]
 
@@ -812,7 +814,9 @@ def test_random_transaction_changes_keep_cache_in_sync(
         current_transactions = list_transactions(db_connection, user_id)
         operation = generator.choice(("add", "update", "delete"))
         if not current_transactions or operation == "add":
-            note = " ".join(generator.choices(words, k=generator.randint(1, 4)))
+            note = " ".join(
+                generator.choices(words, k=generator.randint(1, 4))
+            )
             add_transaction(
                 db_connection,
                 user_id,
@@ -825,7 +829,9 @@ def test_random_transaction_changes_keep_cache_in_sync(
             )
         elif operation == "update":
             transaction = generator.choice(current_transactions)
-            note = " ".join(generator.choices(words, k=generator.randint(1, 4)))
+            note = " ".join(
+                generator.choices(words, k=generator.randint(1, 4))
+            )
             update_transaction(
                 db_connection,
                 user_id,
@@ -989,7 +995,9 @@ def test_delete_transaction_false_results_leave_cache_unchanged(
         other_transaction_id,
         cache=cache,
     )
-    assert [item["id"] for item in cache.search("giữ nguyên")] == [transaction_id]
+    assert [
+        item["id"] for item in cache.search("giữ nguyên")
+    ] == [transaction_id]
     assert cache.get_by_id(other_transaction_id) is None
 
 
@@ -1008,7 +1016,9 @@ def test_random_transaction_changes_match_database_and_categories(
         current = list_transactions(db_connection, user_id)
         operation = generator.choice(("add", "update", "delete"))
         if not current or operation == "add":
-            note = " ".join(generator.choices(words, k=generator.randint(1, 4)))
+            note = " ".join(
+                generator.choices(words, k=generator.randint(1, 4))
+            )
             add_transaction(
                 db_connection,
                 user_id,
@@ -1021,7 +1031,9 @@ def test_random_transaction_changes_match_database_and_categories(
             )
         elif operation == "update":
             transaction = generator.choice(current)
-            note = " ".join(generator.choices(words, k=generator.randint(1, 4)))
+            note = " ".join(
+                generator.choices(words, k=generator.randint(1, 4))
+            )
             update_transaction(
                 db_connection,
                 user_id,

@@ -37,7 +37,10 @@ def _make_transactions(
 def test_sort_by_amount_matches_sorted_on_random_transactions() -> None:
     """Xác nhận sắp xếp theo số tiền khớp với kết quả chuẩn."""
     transactions = _make_transactions(1000)
-    expected = sorted(transactions, key=lambda transaction: transaction["amount"])
+    expected = sorted(
+        transactions,
+        key=lambda transaction: transaction["amount"],
+    )
 
     assert sort_transactions(transactions, "amount") == expected
 
@@ -45,7 +48,10 @@ def test_sort_by_amount_matches_sorted_on_random_transactions() -> None:
 def test_sort_by_date_matches_sorted_on_random_transactions() -> None:
     """Xác nhận sắp xếp theo ngày khớp với kết quả chuẩn."""
     transactions = _make_transactions(1000)
-    expected = sorted(transactions, key=lambda transaction: transaction["date"])
+    expected = sorted(
+        transactions,
+        key=lambda transaction: transaction["date"],
+    )
 
     assert sort_transactions(transactions, "date") == expected
 
@@ -141,7 +147,11 @@ def test_sort_handles_large_ordered_reversed_and_equal_inputs() -> None:
     assert sort_transactions(ordered, "amount") == ordered
     assert sort_transactions(reversed_transactions, "amount") == ordered
     assert sort_transactions(equal_amounts, "amount") == equal_amounts
-    assert sort_transactions(equal_amounts, "amount", reverse=True) == equal_amounts
+    assert sort_transactions(
+        equal_amounts,
+        "amount",
+        reverse=True,
+    ) == equal_amounts
 
 
 def test_binary_search_by_date_returns_first_duplicate() -> None:
@@ -182,7 +192,8 @@ def test_binary_search_by_amount_returns_first_duplicate() -> None:
     assert binary_search_by_amount(transactions, 5) == 2
 
 
-def test_binary_search_by_amount_returns_minus_one_for_missing_values() -> None:
+def test_binary_search_by_amount_returns_minus_one_for_missing_values(
+) -> None:
     """Xác nhận tìm kiếm số tiền thiếu và danh sách rỗng trả về -1."""
     transactions = [
         {"id": 1, "date": "2026-01-01", "amount": 1},
@@ -200,7 +211,10 @@ def test_binary_search_matches_linear_first_match_for_random_values() -> None:
     """Đối chiếu binary search với vòng lặp tìm phần tử đầu tiên."""
     transactions = _make_transactions(200, seed=8642)
     by_date = sorted(transactions, key=lambda transaction: transaction["date"])
-    by_amount = sorted(transactions, key=lambda transaction: transaction["amount"])
+    by_amount = sorted(
+        transactions,
+        key=lambda transaction: transaction["amount"],
+    )
 
     for transaction in transactions:
         target_date = transaction["date"]
@@ -209,7 +223,10 @@ def test_binary_search_matches_linear_first_match_for_random_values() -> None:
             if candidate["date"] == target_date:
                 expected_date_index = index
                 break
-        assert binary_search_by_date(by_date, target_date) == expected_date_index
+        assert binary_search_by_date(
+            by_date,
+            target_date,
+        ) == expected_date_index
 
         target_amount = transaction["amount"]
         expected_amount_index = -1
@@ -222,7 +239,8 @@ def test_binary_search_matches_linear_first_match_for_random_values() -> None:
         )
 
 
-def test_linear_search_preserves_order_and_returns_empty_for_no_matches() -> None:
+def test_linear_search_preserves_order_and_returns_empty_for_no_matches(
+) -> None:
     """Xác nhận tìm tuyến tính trả đúng phần tử theo thứ tự đầu vào."""
     transactions = _make_transactions(30)
     expected = [
