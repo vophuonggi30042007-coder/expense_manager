@@ -3,6 +3,8 @@ import re as _re
 import sqlite3 as _sqlite3
 from datetime import datetime as _datetime
 
+from search_index import SearchCache
+
 
 _DATE_PATTERN = _re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _TRANSACTION_TYPES = frozenset({"income", "expense"})
@@ -85,6 +87,8 @@ def add_transaction(
     amount: float,
     note: str | None,
     date: str,
+    *,
+    cache: SearchCache | None = None,
 ) -> int:
     """Thêm giao dịch hợp lệ và trả về mã giao dịch."""
     _validate_id(user_id, "user_id")
@@ -104,6 +108,11 @@ def add_transaction(
         transaction_id = cursor.lastrowid
     if transaction_id is None:
         raise RuntimeError("Không thể lấy mã giao dịch vừa tạo.")
+    if cache is not None:
+        transaction = _get_transaction(conn, user_id, transaction_id)
+        if transaction is None:
+            raise RuntimeError("Không thể đọc lại giao dịch vừa tạo.")
+        cache.add(transaction)
     return transaction_id
 
 
@@ -111,6 +120,8 @@ def update_transaction(
     conn: _sqlite3.Connection,
     user_id: int,
     transaction_id: int,
+    *,
+    cache: SearchCache | None = None,
     **fields: object,
 ) -> bool:
     """Cập nhật các trường cho phép của một giao dịch."""
@@ -161,13 +172,21 @@ def update_transaction(
             "WHERE id = ? AND user_id = ?",
             parameters,
         )
-    return cursor.rowcount > 0
+    updated = cursor.rowcount > 0
+    if updated and cache is not None:
+        transaction = _get_transaction(conn, user_id, transaction_id)
+        if transaction is None:
+            raise RuntimeError("Không thể đọc lại giao dịch vừa cập nhật.")
+        cache.replace(transaction)
+    return updated
 
 
 def delete_transaction(
     conn: _sqlite3.Connection,
     user_id: int,
     transaction_id: int,
+    *,
+    cache: SearchCache | None = None,
 ) -> bool:
     """Xóa giao dịch và báo nếu mã không tồn tại."""
     _validate_id(user_id, "user_id")
@@ -177,7 +196,10 @@ def delete_transaction(
             "DELETE FROM transactions WHERE id = ? AND user_id = ?",
             (transaction_id, user_id),
         )
-    return cursor.rowcount > 0
+    deleted = cursor.rowcount > 0
+    if deleted and cache is not None:
+        cache.remove(transaction_id)
+    return deleted
 
 
 def list_transactions(
@@ -217,6 +239,27 @@ def list_transactions(
         tuple(parameters),
     ).fetchall()
     return [dict(row) for row in rows]
+
+
+def _get_transaction(
+    conn: _sqlite3.Connection,
+    user_id: int,
+    transaction_id: int,
+) -> dict[str, object] | None:
+    """Đọc một giao dịch của đúng người dùng thành dict."""
+    row = conn.execute(
+        "SELECT * FROM transactions WHERE id = ? AND user_id = ?",
+        (transaction_id, user_id),
+    ).fetchone()
+    return dict(row) if row is not None else None
+
+
+def load_search_cache(
+    conn: _sqlite3.Connection,
+    user_id: int,
+) -> SearchCache:
+    """Tạo cache tìm kiếm từ giao dịch của một người dùng."""
+    return SearchCache(list_transactions(conn, user_id))
 
 
 def add_category(
