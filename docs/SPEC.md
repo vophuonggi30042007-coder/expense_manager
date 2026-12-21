@@ -138,13 +138,17 @@ Big-O: tuyến tính O(n); binary search O(log n); merge sort O(n log n); tra ha
 - `total_by_category(conn, user_id, month, type='expense') -> list[tuple[int, str | None, str, float]]`: (id, key, name, total).
 - `total_by_month(conn, user_id, year, type) -> list[tuple[str, float]]`
 - `monthly_summary(conn, user_id, month) -> dict`: total_income, total_expense, balance.
+- `user_id` phải là số nguyên dương; `type` chỉ nhận `income` hoặc `expense`. `month` phải là chuỗi `YYYY-MM` hợp lệ, tháng từ `01` đến `12`; `year` phải gồm đúng bốn chữ số, chấp nhận `int` hoặc `str`. Giá trị sai thì ném `ValueError`. Các kiểm tra này được thực hiện trước khi truy vấn database.
+- Lọc ngày dùng `BETWEEN` trên chuỗi ngày ISO để sử dụng chỉ mục theo ngày: tháng từ `YYYY-MM-01` đến `YYYY-MM-31`, năm từ `YYYY-01-01` đến `YYYY-12-31`.
+- Mọi tổng được làm tròn đến 2 chữ số thập phân. `balance` được tính bằng `total_income - total_expense` từ hai tổng đã làm tròn, rồi làm tròn lại đến 2 chữ số.
+- `total_by_category` sắp xếp theo tổng đã làm tròn giảm dần; nếu hòa điểm thì sắp theo mã danh mục tăng dần.
 
 ```sql
 SELECT c.id, c.key, c.name, SUM(t.amount) AS total
 FROM transactions t JOIN categories c ON c.id = t.category_id
-WHERE t.user_id = ? AND t.type = ? AND t.date LIKE ? || '%'
+WHERE t.user_id = ? AND t.type = ? AND t.date BETWEEN ? AND ?
 GROUP BY c.id, c.key, c.name
-ORDER BY total DESC;
+ORDER BY ROUND(SUM(t.amount), 2) DESC, c.id ASC;
 ```
 
 ## 9. charts.py
