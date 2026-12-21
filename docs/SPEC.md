@@ -179,10 +179,19 @@ ORDER BY ROUND(SUM(t.amount), 2) DESC, c.id ASC;
 | R5 | Tổng chi > tổng thu | Chi vượt thu |
 | R6 | Chưa vượt hạn mức nhưng dự báo sẽ vượt | Cảnh báo xu hướng |
 
-Dự báo = đã chi ÷ số ngày đã qua × số ngày trong tháng (chỉ cho tháng hiện tại).
+Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong tháng (chỉ cho tháng hiện tại).
 
-- `analyze(conn, user_id, month) -> list[dict]`: {rule, severity, message}; severity: info, warning, critical.
-- `ask(conn, user_id, question) -> str`: khớp từ khóa theo từng ngôn ngữ (chi nhiều nhất / spent the most / 花最多; ngân sách / budget / 預算; tháng trước / last month / 上個月).
+- `analyze(conn, user_id, month, *, today=None) -> list[dict]`: `today` là chuỗi `YYYY-MM-DD`, mặc định là ngày hiện tại. Mỗi dict có đúng ba khóa `rule` (`R1` đến `R6`), `severity`, `message`.
+- R1 và R2 dựa trên `status` lần lượt là `near` và `over` từ `get_budget_status`.
+- R3: với mỗi danh mục chi, báo khi tổng chi tháng này lớn hơn tháng lịch liền trước trên 30%; bằng đúng 30% thì không báo. Bỏ qua nếu tháng trước bằng 0. `percent = (tháng này / tháng trước - 1) * 100`.
+- R4: báo khi tỷ lệ chi của danh mục trên tổng chi lớn hơn 40%; bỏ qua nếu tổng chi bằng 0.
+- R5: báo khi tổng chi lớn hơn tổng thu; `diff = tổng chi - tổng thu`.
+- R6: chỉ xét khi `month` là tháng của `today`; nếu ngân sách chưa `over` và dự báo chi lớn hơn hạn mức thì báo.
+- `severity`: R1 `warning`, R2 `critical`, R3 `warning`, R4 `info`, R5 `critical`, R6 `warning`.
+- `message` là chuỗi dịch bằng `t()` theo ngôn ngữ hiện tại, dùng các khóa lần lượt `alert.near_budget`, `alert.over_budget`, `alert.spike`, `alert.dominant`, `alert.expense_over_income`, `alert.forecast_over`. `{diff}`, `{forecast}`, `{limit}` được định dạng bằng `format_money`; `{percent}` làm tròn 1 chữ số; `{category}` dùng tên đã dịch bằng `t('category.' + key)` nếu danh mục có key, nếu không dùng tên lưu trong database.
+- Kết quả sắp theo severity: `critical`, `warning`, `info`; cùng mức theo số rule tăng dần (R1 đến R6), cùng rule theo `category_id` tăng dần. Không có cảnh báo thì trả `[]`; giao diện hiển thị `assistant.no_alerts`.
+- `ask(conn, user_id, question, *, today=None) -> str`: không phân biệt hoa thường, khớp từ khóa của cả ba ngôn ngữ. `today` là chuỗi `YYYY-MM-DD`, mặc định là ngày hiện tại; tháng hiện tại lấy từ `today`.
+- Ưu tiên câu hỏi so sánh tháng trước (`tháng trước` / `last month` / `上個月`), trả `answer.compare` cho danh mục có thay đổi lớn nhất; tiếp theo là câu hỏi ngân sách (`ngân sách` / `budget` / `預算`), trả một dòng `answer.remaining_budget` cho mỗi danh mục có ngân sách trong tháng hiện tại; tiếp theo là câu hỏi chi nhiều nhất (`chi nhiều nhất` / `spent the most` / `花最多`), trả `answer.top_category`. Trường hợp khác trả `answer.unknown`.
 
 ## 12. export.py
 
