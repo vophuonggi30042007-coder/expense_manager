@@ -860,3 +860,214 @@ def test_random_transaction_changes_keep_cache_in_sync(
             transaction["id"] for transaction in cache.search(query)
         }
         assert actual_ids == expected_ids
+
+
+def test_update_transaction_updates_cached_amount_and_date(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """Xác nhận sửa số tiền và ngày cập nhật cache."""
+    user_id, categories = user_data
+    transaction_id = add_transaction(
+        db_connection,
+        user_id,
+        categories["food"],
+        "expense",
+        12.5,
+        "Cà phê",
+        "2026-01-10",
+    )
+    cache = load_search_cache(db_connection, user_id)
+
+    assert update_transaction(
+        db_connection,
+        user_id,
+        transaction_id,
+        cache=cache,
+        amount=30.0,
+        date="2026-02-20",
+    )
+    stored = cache.get_by_id(transaction_id)
+    assert stored["amount"] == 30.0
+    assert stored["date"] == "2026-02-20"
+    assert [item["id"] for item in cache.search(
+        start_date="2026-02-01",
+        end_date="2026-02-28",
+    )] == [transaction_id]
+    assert cache.search(
+        start_date="2026-01-01",
+        end_date="2026-01-31",
+    ) == []
+
+
+def test_invalid_updates_leave_search_cache_unchanged(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """Xác nhận số tiền, ngày hoặc danh mục sai không đổi cache."""
+    user_id, categories = user_data
+    other_user_id, other_categories = _create_user(db_connection, "bob")
+    transaction_id = add_transaction(
+        db_connection,
+        user_id,
+        categories["food"],
+        "expense",
+        12.5,
+        "ghi chú cũ",
+        "2026-01-15",
+    )
+    cache = load_search_cache(db_connection, user_id)
+
+    with pytest.raises(ValueError):
+        update_transaction(
+            db_connection,
+            user_id,
+            transaction_id,
+            cache=cache,
+            amount=-1,
+            note="ghi chú mới",
+        )
+    with pytest.raises(ValueError):
+        update_transaction(
+            db_connection,
+            user_id,
+            transaction_id,
+            cache=cache,
+            date="2026-02-30",
+            note="ghi chú mới",
+        )
+    with pytest.raises(ValueError):
+        update_transaction(
+            db_connection,
+            user_id,
+            transaction_id,
+            cache=cache,
+            category_id=other_categories["food"],
+            note="ghi chú mới",
+        )
+
+    assert [item["id"] for item in cache.search("cũ")] == [transaction_id]
+    assert cache.search("mới") == []
+
+
+def test_delete_transaction_false_results_leave_cache_unchanged(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """Xác nhận mã sai hoặc giao dịch người khác không đổi cache."""
+    user_id, categories = user_data
+    other_user_id, other_categories = _create_user(db_connection, "bob")
+    transaction_id = add_transaction(
+        db_connection,
+        user_id,
+        categories["food"],
+        "expense",
+        12.5,
+        "ghi chú giữ nguyên",
+        "2026-01-15",
+    )
+    other_transaction_id = add_transaction(
+        db_connection,
+        other_user_id,
+        other_categories["food"],
+        "expense",
+        20.0,
+        "giao dịch người khác",
+        "2026-01-16",
+    )
+    cache = load_search_cache(db_connection, user_id)
+
+    assert not delete_transaction(
+        db_connection,
+        user_id,
+        99999,
+        cache=cache,
+    )
+    assert not delete_transaction(
+        db_connection,
+        user_id,
+        other_transaction_id,
+        cache=cache,
+    )
+    assert [item["id"] for item in cache.search("giữ nguyên")] == [transaction_id]
+    assert cache.get_by_id(other_transaction_id) is None
+
+
+def test_random_transaction_changes_match_database_and_categories(
+    db_connection: sqlite3.Connection,
+    user_data: tuple[int, dict[str, int]],
+) -> None:
+    """So sánh cache và danh sách sau chuỗi thao tác ngẫu nhiên seed 77."""
+    user_id, categories = user_data
+    generator = random.Random(77)
+    words = ("coffee", "cà", "phê", "bus", "tea", "mua", "food", "sữa")
+    category_ids = (categories["food"], categories["transport"])
+    cache = SearchCache()
+
+    for _ in range(60):
+        current = list_transactions(db_connection, user_id)
+        operation = generator.choice(("add", "update", "delete"))
+        if not current or operation == "add":
+            note = " ".join(generator.choices(words, k=generator.randint(1, 4)))
+            add_transaction(
+                db_connection,
+                user_id,
+                generator.choice(category_ids),
+                "expense",
+                float(generator.randint(1, 100)),
+                note,
+                f"2026-03-{generator.randint(1, 28):02d}",
+                cache=cache,
+            )
+        elif operation == "update":
+            transaction = generator.choice(current)
+            note = " ".join(generator.choices(words, k=generator.randint(1, 4)))
+            update_transaction(
+                db_connection,
+                user_id,
+                transaction["id"],
+                cache=cache,
+                note=note,
+                category_id=generator.choice(category_ids),
+                amount=float(generator.randint(1, 100)),
+            )
+        else:
+            transaction = generator.choice(current)
+            delete_transaction(
+                db_connection,
+                user_id,
+                transaction["id"],
+                cache=cache,
+            )
+
+    database_transactions = list_transactions(db_connection, user_id)
+    expected_cache = {
+        transaction["id"]: (
+            transaction["category_id"],
+            transaction["amount"],
+            transaction["note"],
+            transaction["date"],
+        )
+        for transaction in database_transactions
+    }
+    actual_cache = {
+        transaction["id"]: (
+            transaction["category_id"],
+            transaction["amount"],
+            transaction["note"],
+            transaction["date"],
+        )
+        for transaction in cache.search()
+    }
+    assert actual_cache == expected_cache
+
+    for category_id in category_ids:
+        database_category = list_transactions(
+            db_connection,
+            user_id,
+            category_id=category_id,
+        )
+        cache_category = cache.search(category_id=category_id)
+        assert {item["id"] for item in cache_category} == {
+            item["id"] for item in database_category
+        }

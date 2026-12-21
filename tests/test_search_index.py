@@ -475,3 +475,84 @@ def test_search_cache_matches_search_transactions() -> None:
     )
 
     assert actual == expected
+
+
+def test_search_cache_add_accepts_none_note() -> None:
+    """Xác nhận add bỏ qua ghi chú None nhưng vẫn lưu giao dịch."""
+    cache = SearchCache()
+    transaction = _make_transaction(1, 10, None)
+
+    cache.add(transaction)
+
+    assert [item["id"] for item in cache.search()] == [1]
+    assert cache.search("không có") == []
+
+
+def test_search_cache_remove_uses_stored_record_after_input_mutation() -> None:
+    """Xác nhận remove gỡ theo bản ghi đang lưu sau khi dict đầu vào đổi."""
+    transaction = _make_transaction(1, 10, "ghi chú cũ")
+    cache = SearchCache([transaction])
+
+    transaction["note"] = "ghi chú mới"
+    assert cache.remove(transaction["id"])
+    assert cache.search("cũ") == []
+    assert cache.search("mới") == []
+
+
+def test_search_cache_replace_uses_mutated_original_dict() -> None:
+    """Xác nhận replace xử lý cả dict đã bị đổi nội dung tại chỗ."""
+    transaction = _make_transaction(1, 10, "ghi chú cũ")
+    cache = SearchCache([transaction])
+
+    transaction["note"] = "ghi chú mới"
+    cache.replace(transaction)
+
+    assert cache.search("cũ") == []
+    assert [item["id"] for item in cache.search("mới")] == [1]
+
+
+def test_search_cache_replace_with_missing_id_behaves_as_add() -> None:
+    """Xác nhận replace giao dịch mới hoạt động như add."""
+    cache = SearchCache()
+    transaction = _make_transaction(1, 10, "giao dịch mới")
+
+    cache.replace(transaction)
+
+    assert [item["id"] for item in cache.search("mới")] == [1]
+    assert cache.get_by_id(1)["id"] == 1
+
+
+def test_search_cache_returns_copies_of_stored_results() -> None:
+    """Xác nhận sửa bản sao trả về không làm đổi dữ liệu cache."""
+    cache = SearchCache([_make_transaction(1, 10, "cà phê")])
+
+    search_result = cache.search()[0]
+    search_result["note"] = "bị sửa"
+    id_result = cache.get_by_id(1)
+    id_result["note"] = "cũng bị sửa"
+
+    assert cache.get_by_id(1)["note"] == "cà phê"
+    assert [item["id"] for item in cache.search("cà phê")] == [1]
+
+
+def test_search_cache_replace_updates_date_amount_and_date_filter() -> None:
+    """Xác nhận replace đổi ngày, số tiền và phạm vi ngày tìm kiếm."""
+    cache = SearchCache(
+        [_make_transaction(1, 10, "Cà phê", "2026-01-10", 10.0)]
+    )
+
+    cache.replace(
+        _make_transaction(1, 10, "Cà phê", "2026-02-20", 25.0)
+    )
+
+    stored = cache.get_by_id(1)
+    assert stored["date"] == "2026-02-20"
+    assert stored["amount"] == 25.0
+    assert [item["id"] for item in cache.search(
+        start_date="2026-02-01",
+        end_date="2026-02-28",
+    )] == [1]
+    assert cache.search(
+        start_date="2026-01-01",
+        end_date="2026-01-31",
+    ) == []
