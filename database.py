@@ -26,8 +26,8 @@ def init_db(conn: sqlite3.Connection) -> None:
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             user_id INTEGER NOT NULL REFERENCES users(id),
             name TEXT NOT NULL,
-            type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
             key TEXT,
+            type TEXT NOT NULL CHECK (type IN ('income', 'expense')),
             UNIQUE (user_id, name, type)
         );
 

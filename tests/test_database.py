@@ -4,13 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from database import init_db
+from database import get_connection, init_db
 
 
 @pytest.fixture
 def db_connection(tmp_path: Path) -> Iterator[sqlite3.Connection]:
     """Cung cấp kết nối SQLite tạm cho mỗi bài kiểm thử."""
     conn = sqlite3.connect(tmp_path / "test.db")
+    conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     try:
         yield conn
@@ -88,3 +89,49 @@ def test_transaction_rejects_negative_amount(
             "VALUES (?, ?, ?, ?, ?)",
             (user_id, category_id, "expense", -10.0, "2026-01-01"),
         )
+
+
+def test_get_connection_enables_foreign_keys_and_row_factory(
+    tmp_path: Path,
+) -> None:
+    """Xác nhận get_connection cấu hình đúng khóa ngoại và Row."""
+    conn = get_connection(str(tmp_path / "test.db"))
+    try:
+        assert conn.execute("PRAGMA foreign_keys").fetchone()[0] == 1
+        assert conn.row_factory is sqlite3.Row
+    finally:
+        conn.close()
+
+
+def test_category_schema_matches_specification(
+    db_connection: sqlite3.Connection,
+) -> None:
+    """Xác nhận thứ tự cột danh mục và key của danh mục."""
+    init_db(db_connection)
+
+    columns = db_connection.execute(
+        "PRAGMA table_info(categories)"
+    ).fetchall()
+    assert [column[1] for column in columns] == [
+        "id",
+        "user_id",
+        "name",
+        "key",
+        "type",
+    ]
+
+
+def test_init_db_creates_transaction_indexes(
+    db_connection: sqlite3.Connection,
+) -> None:
+    """Xác nhận hai chỉ mục giao dịch được tạo."""
+    init_db(db_connection)
+
+    indexes = db_connection.execute(
+        "SELECT name FROM sqlite_master "
+        "WHERE type = 'index' AND name LIKE 'idx_tx_%'"
+    ).fetchall()
+    assert {index["name"] for index in indexes} == {
+        "idx_tx_user_date",
+        "idx_tx_user_category",
+    }
