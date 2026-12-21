@@ -161,9 +161,12 @@ ORDER BY ROUND(SUM(t.amount), 2) DESC, c.id ASC;
 
 ## 10. budget.py
 
-- `set_budget(conn, user_id, category_id, month, limit_amount)`: đặt hoặc cập nhật.
-- `get_budget_status(conn, user_id, month) -> list[dict]`: category_id, category, limit, spent, percent_used, status.
-- status: `safe` (< 80%), `near` (80% đến 100%), `over` (> 100%).
+- `set_budget(conn, user_id, category_id, month, limit_amount) -> int`: đặt hoặc cập nhật hạn mức, trả mã bản ghi ngân sách. Nếu đã có ngân sách cùng `(user_id, category_id, month)` thì cập nhật hạn mức, không tạo bản ghi thứ hai.
+- `set_budget` ném `ValueError` nếu `user_id` không phải số nguyên dương; `month` không phải chuỗi `YYYY-MM` hợp lệ; `limit_amount` không phải số hữu hạn lớn hơn 0 (bao gồm `bool`, chuỗi, NaN và vô cực); hoặc danh mục không tồn tại, không thuộc người dùng hay không phải loại `expense`.
+- `get_budget_status(conn, user_id, month) -> list[dict]`: chỉ gồm danh mục có ngân sách trong tháng; mỗi dict có đúng các khóa `category_id`, `category_key` (key danh mục, có thể `None`), `category` (tên trong database), `limit`, `spent`, `remaining`, `percent_used`, `status`.
+- `spent` lấy từ `total_by_category` của `stats.py` với loại `expense`, đã làm tròn 2 chữ số; danh mục chưa có giao dịch có `spent` là `0.0`. `remaining = round(limit - spent, 2)` và có thể âm; `percent_used = round(spent / limit * 100, 2)`.
+- status tính từ `percent_used`: `safe` (< 80%), `near` (từ 80% đến 100%, gồm cả hai mốc), `over` (> 100%).
+- Kết quả sắp theo `percent_used` giảm dần, hòa điểm theo `category_id` tăng dần. Không có ngân sách thì trả `[]`.
 
 ## 11. ai_assistant.py
 
