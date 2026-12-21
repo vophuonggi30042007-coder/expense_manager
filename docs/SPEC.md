@@ -237,6 +237,7 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - Chương 14 và 8, 9 tự cài thuật toán, comment tiếng Việt.
 - Mỗi module có test trong tests/.
 - Truyền conn và user_id qua tham số, không dùng biến toàn cục (ngoại lệ: trạng thái ngôn ngữ trong i18n.py).
+- Mỗi dòng tối đa 79 ký tự.
 
 ## 16. Thứ tự làm
 
