@@ -33,6 +33,7 @@ expense_manager/
 ├── ai_assistant.py
 ├── export.py
 ├── i18n.py
+├── settings.py        # đọc, ghi settings.json
 ├── seed_data.py       # dữ liệu mẫu để demo và benchmark
 ├── settings.json      # ngôn ngữ cho màn hình đăng nhập
 ├── requirements.txt
@@ -94,6 +95,8 @@ Quy ước: mọi hàm có dùng database đều nhận `conn: sqlite3.Connectio
 - `register(conn, username, password) -> int`: username chưa tồn tại, mật khẩu từ 6 ký tự, salt ngẫu nhiên, tạo danh mục mặc định.
 - `login(conn, username, password) -> int | None`
 - Không lưu mật khẩu dạng văn bản thường.
+- `get_user_language(conn, user_id) -> str` trả `users.language` của người dùng; `user_id` không phải số nguyên dương (không phải `bool`) hoặc người dùng không tồn tại thì ném `ValueError`.
+- `set_user_language(conn, user_id, code) -> bool`: `code` phải thuộc `available_languages()` (sai thì ném `ValueError`), `user_id` được kiểm tra như trên; trả `True` khi cập nhật được, `False` khi người dùng không tồn tại.
 
 ### 5.2 transactions.py
 - `add_transaction(conn, user_id, category_id, type, amount, note, date) -> int`
@@ -220,6 +223,9 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - Mọi chuỗi hiển thị lấy qua `t()`. Ghi chú không dịch.
 - Danh mục mặc định hiển thị `t('category.' + key)`; danh mục tự tạo có key rỗng, hiển thị name.
 - Đổi ngôn ngữ ngay khi đang chạy qua Combobox, gọi `refresh_texts()` và vẽ lại biểu đồ.
+- `settings.py`: `load_settings(path="settings.json") -> dict` luôn trả `{"language": mã}`; nếu file không tồn tại, JSON hỏng, nội dung không phải dict, `language` không phải chuỗi hoặc mã không thuộc `available_languages()`, trả `{"language": "vi"}` và không ném lỗi.
+- `save_settings(settings: dict, path="settings.json") -> None`: ném `ValueError` nếu `settings` không phải dict hoặc `settings["language"]` không thuộc `available_languages()`; chỉ ghi khóa `language`, bỏ các khóa khác, bằng JSON UTF-8 (`ensure_ascii=False`, `indent=2`) vào file tạm cùng thư mục rồi thay thế bằng `os.replace`; nếu ghi file tạm lỗi thì xóa file tạm và giữ nguyên file cũ; thư mục không tồn tại thì để `FileNotFoundError` tự nổi lên.
+- Luồng: màn hình đăng nhập đọc ngôn ngữ từ `settings.json`; sau đăng nhập thành công giao diện gọi `set_language(get_user_language(...))`; khi người dùng đổi ngôn ngữ bằng Combobox thì gọi `set_user_language` và `save_settings`.
 
 ## 14. Giao diện (ui/)
 
@@ -241,7 +247,7 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 
 ## 16. Thứ tự làm
 
-database → auth → transactions → i18n → sorting_search → search_index → stats → charts → budget → ai_assistant → export → ui → seed_data, benchmark, báo cáo.
+database → auth → transactions → i18n → sorting_search → search_index → stats → charts → budget → ai_assistant → export → settings → ui → seed_data, benchmark, báo cáo.
 
 ## 17. Tiêu chí hoàn thành
 
