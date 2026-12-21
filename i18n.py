@@ -102,10 +102,7 @@ def format_money(amount: float) -> str:
         formatted = f"{rounded_amount:,.2f}"
 
     if _current_language == "vi":
-        formatted = formatted.replace(",", "\0").replace(".", ",").replace(
-            "\0",
-            ".",
-        )
+        formatted = formatted.translate(str.maketrans(",.", ".,"))
     return formatted
 
 
