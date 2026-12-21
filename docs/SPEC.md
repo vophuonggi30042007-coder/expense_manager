@@ -79,9 +79,9 @@ CREATE INDEX IF NOT EXISTS idx_tx_user_date ON transactions(user_id, date);
 CREATE INDEX IF NOT EXISTS idx_tx_user_category ON transactions(user_id, category_id);
 ```
 
-Danh mục mặc định (lưu key vào cả cột `key` và `name`):
-- Chi: food, transport, study, entertainment, shopping, other
-- Thu: salary, parttime, other_income
+Danh mục mặc định: cột `key` lưu khóa, cột `name` lưu tên tiếng Việt tương ứng.
+- Chi: food (Ăn uống), transport (Đi lại), study (Học tập), entertainment (Giải trí), shopping (Mua sắm), other (Khác)
+- Thu: salary (Lương), parttime (Làm thêm), other_income (Thu nhập khác)
 
 ## 5. Chức năng cơ bản
 
@@ -94,14 +94,16 @@ Quy ước: mọi hàm có dùng database đều nhận `conn: sqlite3.Connectio
 
 ### 5.2 transactions.py
 - `add_transaction(conn, user_id, category_id, type, amount, note, date) -> int`
-- `update_transaction(conn, transaction_id, **fields) -> bool`
-- `delete_transaction(conn, transaction_id) -> bool`
+- `update_transaction(conn, user_id, transaction_id, **fields) -> bool`
+- `delete_transaction(conn, user_id, transaction_id) -> bool`
 - `list_transactions(conn, user_id, start_date=None, end_date=None, category_id=None) -> list[dict]`
-- Kiểm tra: số tiền > 0, ngày đúng định dạng, danh mục thuộc đúng người dùng.
-- Sau thêm, sửa, xóa phải cập nhật inverted index và hash table.
+- Giao dịch không thuộc `user_id` hoặc không tồn tại thì `update_transaction` và `delete_transaction` trả về `False`, không sửa hay xóa gì.
+- Kiểm tra: số tiền > 0, ngày đúng định dạng YYYY-MM-DD và có thật, danh mục thuộc đúng người dùng, `type` giao dịch khớp `type` danh mục. Dữ liệu sai thì ném `ValueError`.
+- Nối với tìm kiếm: `add_transaction`, `update_transaction`, `delete_transaction` nhận thêm tham số từ khóa `cache=None` (một `SearchCache`, mục 6). Cache chỉ được cập nhật sau khi ghi database thành công; lỗi hoặc trả về `False` thì cache không đổi.
+- `load_search_cache(conn, user_id) -> SearchCache`: xây cache từ `list_transactions` của đúng người dùng đó.
 
 ### 5.3 Danh mục
-Mỗi giao dịch thuộc một danh mục. Người dùng thêm, đổi tên, xóa được danh mục tự tạo. Không xóa danh mục đang có giao dịch.
+Mỗi giao dịch thuộc một danh mục. Người dùng thêm, đổi tên, xóa được danh mục tự tạo. Không xóa danh mục đang có giao dịch. Tên danh mục được cắt khoảng trắng hai đầu trước khi kiểm tra trùng và lưu.
 
 ## 6. search_index.py (tự cài, không dùng thư viện tìm kiếm)
 
@@ -113,6 +115,9 @@ Mỗi giao dịch thuộc một danh mục. Người dùng thêm, đổi tên, x
 - Ví dụ: "Cà phê với bạn" (1), "Mua cà phê sáng" (2), "Tiền trà sữa" (3). Tìm "cà phê" → {1, 2}.
 - Hash table: `category_table: dict[int, list[int]]`, `id_table: dict[int, dict]`.
 - Kết hợp bộ lọc: giao giữa kết quả index, danh mục và điều kiện ngày.
+- Hàm bảng băm: `build_hash_tables`, `add_to_tables`, `remove_from_tables`, `get_by_id`, `get_by_category`.
+- `search_transactions(index, category_table, id_table, query=None, category_id=None, start_date=None, end_date=None) -> list[dict]`: query rỗng thì không lọc theo từ khóa; khoảng ngày gồm cả hai mốc; kết quả sắp xếp ngày giảm dần bằng `sort_transactions`.
+- Lớp `SearchCache(transactions=None)`: giữ index và hai bảng băm của một người dùng. Phương thức: `add(transaction)`, `remove(transaction_id) -> bool`, `replace(transaction)`, `search(query=None, category_id=None, start_date=None, end_date=None)`, `get_by_id`, `get_by_category`. `remove` và `replace` gỡ index theo bản ghi đang lưu trong cache, không dựa vào dữ liệu người gọi truyền vào; `replace` chuyển giao dịch sang danh mục mới khi `category_id` đổi.
 
 ## 7. sorting_search.py (tự cài, không dùng sorted())
 
@@ -121,7 +126,7 @@ Mỗi giao dịch thuộc một danh mục. Người dùng thêm, đổi tên, x
 - `binary_search_by_amount(sorted_list, target_amount) -> int`
 - `linear_search(transactions, predicate) -> list`
 - `benchmark(n_values=(1000, 10000, 100000)) -> dict`: so tìm tuyến tính với binary search bằng `time.perf_counter()`.
-- `benchmark_keyword(n_values=(1000, 10000, 100000)) -> dict`: so `search_keyword` với tìm tuyến tính trên ghi chú (không tính thời gian xây index, ghi riêng).
+- `benchmark_keyword(n_values=(1000, 10000, 100000)) -> dict`: so `search_keyword` với tìm tuyến tính trên ghi chú (không tính thời gian xây index, ghi riêng). Nhập `search_index` bên trong thân hàm này, không nhập ở đầu file, để tránh nhập vòng tròn (`search_index` đã nhập `sorting_search`).
 
 Big-O: tuyến tính O(n); binary search O(log n); merge sort O(n log n); tra hash O(1) trung bình; tra inverted index O(1) cho mỗi từ, cộng chi phí lấy giao.
 
