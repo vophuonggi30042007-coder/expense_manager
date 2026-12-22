@@ -223,7 +223,7 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - Mọi chuỗi hiển thị lấy qua `t()`. Ghi chú không dịch.
 - Danh mục mặc định hiển thị `t('category.' + key)`; danh mục tự tạo có key rỗng, hiển thị name.
 - Đổi ngôn ngữ ngay khi đang chạy qua Combobox, gọi `refresh_texts()` và vẽ lại biểu đồ.
-- `settings.py`: `load_settings(path="settings.json") -> dict` luôn trả `{"language": mã}`; nếu file không tồn tại, JSON hỏng, nội dung không phải dict, `language` không phải chuỗi hoặc mã không thuộc `available_languages()`, trả `{"language": "vi"}` và không ném lỗi.
+- `settings.py`: `load_settings(path="settings.json") -> dict` luôn trả `{"language": mã}`; nếu file không tồn tại, JSON hỏng, nội dung không phải dict, `language` không phải chuỗi hoặc mã không thuộc `available_languages()`, trả `{"language": "vi"}` và không ném lỗi; file JSON có BOM UTF-8 (ví dụ do Notepad lưu) vẫn được đọc bình thường.
 - `save_settings(settings: dict, path="settings.json") -> None`: ném `ValueError` nếu `settings` không phải dict hoặc `settings["language"]` không thuộc `available_languages()`; chỉ ghi khóa `language`, bỏ các khóa khác, bằng JSON UTF-8 (`ensure_ascii=False`, `indent=2`) vào file tạm cùng thư mục rồi thay thế bằng `os.replace`; nếu ghi file tạm lỗi thì xóa file tạm và giữ nguyên file cũ; thư mục không tồn tại thì để `FileNotFoundError` tự nổi lên.
 - Luồng: màn hình đăng nhập đọc ngôn ngữ từ `settings.json`; sau đăng nhập thành công giao diện gọi `set_language(get_user_language(...))`; khi người dùng đổi ngôn ngữ bằng Combobox thì gọi `set_user_language` và `save_settings`.
 
