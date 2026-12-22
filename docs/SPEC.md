@@ -34,7 +34,8 @@ expense_manager/
 ├── export.py
 ├── i18n.py
 ├── settings.py        # đọc, ghi settings.json
-├── seed_data.py       # dữ liệu mẫu để demo và benchmark
+├── seed_data.py       # hai tài khoản mẫu: demo (Việt), demo_zh (Trung)
+├── run_benchmark.py   # đo tốc độ, lưu benchmark.png
 ├── settings.json      # ngôn ngữ cho màn hình đăng nhập
 ├── requirements.txt
 ├── locales/           # vi.json, en.json, zh_TW.json
@@ -235,6 +236,25 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 4. Thống kê: biểu đồ tròn và cột, chọn tháng
 5. Ngân sách: bảng hạn mức, thanh tiến độ
 6. Trợ lý AI: cảnh báo, ô hỏi đáp
+
+### 14.1 Quy ước chung
+- Mỗi màn hình là một lớp trong file riêng ở `ui/`, có `refresh_texts()` để dịch lại chuỗi đang hiển thị mà không mất dữ liệu đang nhập. Các thẻ có thêm `refresh_data()`, được gọi mỗi khi thẻ được mở.
+- `ui/forms.py` chứa hàm kiểm tra dữ liệu nhập, không import tkinter; trả khóa dịch của lỗi hoặc `None`.
+- Giao diện không hiển thị nội dung `ValueError` của module nghiệp vụ mà hiển thị `t(khóa lỗi)`. Lỗi ngoài dự kiến được báo bằng hộp thoại, không đóng chương trình.
+- `parse_amount(text, language)`: tiếng Việt hiểu `35.000` là ba mươi lăm nghìn; tiếng Anh và tiếng Trung hiểu `35,000` là ba mươi lăm nghìn.
+
+### 14.2 Đăng nhập và khung ứng dụng
+- `main.py` dùng `expense.db` và `settings.json` trong thư mục chứa nó, luôn đóng kết nối khi thoát.
+- Tên đăng nhập được `strip()` trước khi gọi `register` và `login`. Tài khoản mới giữ ngôn ngữ đang chọn ở màn hình đăng nhập.
+- Đổi ngôn ngữ có hiệu lực ngay, lưu vào `settings.json` và `users.language`; không ghi được `settings.json` thì ngôn ngữ vẫn đổi.
+
+### 14.3 Các thẻ
+- Menu dọc bên trái chọn thẻ. `ui/theme.py` chứa màu và kiểu bo góc (ảnh vẽ bằng Pillow, có sẵn khi cài matplotlib), `ui/icons.py` vẽ biểu tượng, `ui/chart_style.py` chỉnh màu biểu đồ; mỗi danh mục giữ một màu ở mọi tháng.
+- Kích thước cửa sổ tính theo mức phóng to của màn hình.
+- Mọi thẻ dùng chung một `SearchCache`. Thẻ giao dịch tìm bằng inverted index, sắp xếp bằng merge sort tự cài, lấy dòng đang chọn từ bảng băm.
+- Dòng tổng dưới bảng giao dịch là thu trừ chi của các dòng đang hiện.
+- Xuất CSV theo tháng đang lọc; không lọc tháng thì xuất tất cả. Không ghi được file thì hiện `error.export_failed`.
+- Thẻ ngân sách cho đặt hạn mức trước cho tháng sau.
 
 ## 15. Quy tắc code
 

@@ -135,5 +135,18 @@
   "error.password_short": "密碼至少需要 6 個字元。",
   "error.password_mismatch": "兩次輸入的密碼不一致。",
   "error.login_failed": "使用者名稱或密碼錯誤。",
-  "error.db": "存取資料庫時發生錯誤。"
+  "error.db": "存取資料庫時發生錯誤。",
+
+  "error.unexpected": "發生未預期的錯誤，請再試一次。",
+  "error.select_row": "請先在清單中選擇一列。",
+  "error.export_failed": "無法寫入檔案。如果檔案已在 Excel 中開啟，請先關閉再試。",
+  "error.category_exists": "類別名稱已存在。",
+  "category.manage": "管理類別",
+  "category.custom_hint": "只有自訂類別可以重新命名或刪除。",
+  "category.empty": "尚未建立自訂類別。",
+  "home.recent": "最近交易",
+  "assistant.alerts": "本月提醒",
+  "assistant.example_top": "這個月花最多的是什麼？",
+  "assistant.example_budget": "預算還剩多少？",
+  "assistant.example_compare": "跟上個月相比如何？"
 }

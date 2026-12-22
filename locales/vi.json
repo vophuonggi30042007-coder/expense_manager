@@ -135,5 +135,18 @@
   "error.password_short": "Mật khẩu phải có ít nhất 6 ký tự.",
   "error.password_mismatch": "Mật khẩu nhập lại không khớp.",
   "error.login_failed": "Tên đăng nhập hoặc mật khẩu không đúng.",
-  "error.db": "Có lỗi khi truy cập cơ sở dữ liệu."
+  "error.db": "Có lỗi khi truy cập cơ sở dữ liệu.",
+
+  "error.unexpected": "Có lỗi ngoài dự kiến, vui lòng thử lại.",
+  "error.select_row": "Hãy chọn một dòng trong danh sách trước.",
+  "error.export_failed": "Không ghi được file. Hãy đóng file nếu đang mở bằng Excel rồi thử lại.",
+  "error.category_exists": "Tên danh mục đã tồn tại.",
+  "category.manage": "Quản lý danh mục",
+  "category.custom_hint": "Chỉ danh mục tự tạo mới đổi tên hoặc xóa được.",
+  "category.empty": "Chưa có danh mục tự tạo.",
+  "home.recent": "Giao dịch gần đây",
+  "assistant.alerts": "Cảnh báo tháng này",
+  "assistant.example_top": "Tháng này tôi chi nhiều nhất cho gì?",
+  "assistant.example_budget": "Ngân sách còn lại bao nhiêu?",
+  "assistant.example_compare": "So với tháng trước thì sao?"
 }

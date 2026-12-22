@@ -164,3 +164,66 @@ def benchmark(
             f"{timings['linear']:.6f}\t{timings['binary']:.6f}"
         )
     return results
+
+
+def benchmark_keyword(
+    n_values: tuple[int, ...] = (1000, 10000, 100000),
+) -> dict[int, dict[str, float]]:
+    """Đo tìm từ khóa bằng inverted index và bằng tìm tuyến tính."""
+    # Nhập tại đây để tránh vòng: search_index đã nhập sorting_search.
+    from search_index import build_index, search_keyword
+
+    if not n_values:
+        raise ValueError("n_values không được rỗng.")
+    if any(
+        isinstance(size, bool) or not isinstance(size, int) or size <= 0
+        for size in n_values
+    ):
+        raise ValueError("Mọi kích thước phải là số nguyên dương.")
+
+    generator = random.Random(2024)
+    words = ("cơm", "trưa", "xe", "buýt", "sách", "áo", "phim", "siêu", "thị")
+    keyword = "咖啡"
+    results: dict[int, dict[str, float]] = {}
+    for size in n_values:
+        # Khoảng 10 ghi chú chứa từ khóa, dù n lớn đến đâu.
+        step = max(size // 10, 1)
+        transactions: list[Transaction] = [
+            {
+                "id": number,
+                "note": " ".join(generator.choices(words, k=4))
+                + (f" {keyword}" if number % step == 0 else ""),
+            }
+            for number in range(size)
+        ]
+
+        start = time.perf_counter()
+        index = build_index(transactions)
+        build_seconds = time.perf_counter() - start
+
+        start = time.perf_counter()
+        found = search_keyword(index, keyword)
+        index_seconds = time.perf_counter() - start
+
+        start = time.perf_counter()
+        matches = linear_search(
+            transactions,
+            lambda transaction: keyword in transaction["note"].lower(),
+        )
+        linear_seconds = time.perf_counter() - start
+
+        if found != {transaction["id"] for transaction in matches}:
+            raise RuntimeError("Hai cách tìm cho kết quả khác nhau.")
+        results[size] = {
+            "build": float(build_seconds),
+            "index": float(index_seconds),
+            "linear": float(linear_seconds),
+        }
+
+    print("n\tbuild\tindex\tlinear")
+    for size, timings in results.items():
+        print(
+            f"{size}\t{timings['build']:.6f}\t"
+            f"{timings['index']:.6f}\t{timings['linear']:.6f}"
+        )
+    return results

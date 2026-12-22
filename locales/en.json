@@ -135,5 +135,18 @@
   "error.password_short": "The password must be at least 6 characters.",
   "error.password_mismatch": "The passwords do not match.",
   "error.login_failed": "Incorrect username or password.",
-  "error.db": "A database error occurred."
+  "error.db": "A database error occurred.",
+
+  "error.unexpected": "Something went wrong. Please try again.",
+  "error.select_row": "Select a row in the list first.",
+  "error.export_failed": "Could not write the file. If it is open in Excel, close it and try again.",
+  "error.category_exists": "This category name already exists.",
+  "category.manage": "Manage categories",
+  "category.custom_hint": "Only categories you created can be renamed or deleted.",
+  "category.empty": "You have not created any categories yet.",
+  "home.recent": "Recent transactions",
+  "assistant.alerts": "Alerts this month",
+  "assistant.example_top": "What have I spent the most on this month?",
+  "assistant.example_budget": "How much budget is left?",
+  "assistant.example_compare": "How does it compare with last month?"
 }
