@@ -56,6 +56,22 @@ def normalize(text: str | None) -> list[str]:
     return tokens
 
 
+def strip_accents(text: str) -> str:
+    """Bỏ dấu tiếng Việt: "điện" thành "dien"."""
+    decomposed = unicodedata.normalize("NFD", text.replace("đ", "d"))
+    return "".join(
+        character
+        for character in decomposed
+        if unicodedata.category(character) != "Mn"
+    )
+
+
+def _index_keys(note: str | None) -> set[str]:
+    """Trả khóa có dấu và không dấu, để gõ kiểu nào cũng tìm được."""
+    tokens = normalize(note)
+    return {*tokens, *(strip_accents(token) for token in tokens)}
+
+
 def build_index(
     transactions: list[_Transaction],
 ) -> dict[str, set[int]]:
@@ -74,7 +90,7 @@ def add_to_index(
     transaction_id = transaction["id"]
     # Inverted index ánh xạ mỗi khóa ghi chú sang tập mã giao dịch
     # chứa khóa đó.
-    for token in normalize(transaction.get("note")):
+    for token in _index_keys(transaction.get("note")):
         index.setdefault(token, set()).add(transaction_id)
 
 
@@ -84,7 +100,7 @@ def remove_from_index(
 ) -> None:
     """Gỡ giao dịch khỏi index và xóa khóa không còn được dùng."""
     transaction_id = transaction["id"]
-    for token in normalize(transaction.get("note")):
+    for token in _index_keys(transaction.get("note")):
         transaction_ids = index.get(token)
         if transaction_ids is None:
             continue

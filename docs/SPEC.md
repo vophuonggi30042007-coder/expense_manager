@@ -116,6 +116,7 @@ Mỗi giao dịch thuộc một danh mục. Người dùng thêm, đổi tên, x
 
 - Inverted index `dict[str, set[int]]`.
 - `normalize(text) -> list[str]`: chữ thường, bỏ dấu câu, giữ dấu tiếng Việt. Tiếng Việt, Anh tách theo khoảng trắng; chữ Hán tách từng ký tự và bigram ("咖啡" → 咖, 啡, 咖啡).
+- `strip_accents(text) -> str`: bỏ dấu tiếng Việt, kể cả đ thành d. Index lưu mỗi từ dưới cả khóa có dấu và không dấu: gõ "ca phe" tìm được "Cà phê", còn gõ "cà phê" chỉ tìm đúng từ có dấu.
 - `build_index(transactions) -> dict`
 - `add_to_index(index, transaction)`, `remove_from_index(index, transaction)`
 - `search_keyword(index, query) -> set[int]`: nhiều từ thì lấy giao (AND).
@@ -199,6 +200,7 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - Kết quả sắp theo severity: `critical`, `warning`, `info`; cùng mức theo số rule tăng dần (R1 đến R6), cùng rule theo `category_id` tăng dần. Không có cảnh báo thì trả `[]`; giao diện hiển thị `assistant.no_alerts`.
 - `ask(conn, user_id, question, *, today=None) -> str`: không phân biệt hoa thường, khớp từ khóa của cả ba ngôn ngữ. `today` là chuỗi `YYYY-MM-DD`, mặc định là ngày hiện tại; tháng hiện tại lấy từ `today`.
 - Ưu tiên câu hỏi so sánh tháng trước (`tháng trước` / `last month` / `上個月`), trả `answer.compare` cho danh mục có thay đổi lớn nhất; tiếp theo là câu hỏi ngân sách (`ngân sách` / `budget` / `預算`), trả một dòng `answer.remaining_budget` cho mỗi danh mục có ngân sách trong tháng hiện tại; tiếp theo là câu hỏi chi nhiều nhất (`chi nhiều nhất` / `spent the most` / `花最多`), trả `answer.top_category`. Trường hợp khác trả `answer.unknown`.
+- `ask` hiểu cả câu hỏi gõ không dấu ("ngan sach").
 - `ask` nhận từ khóa của cả ba ngôn ngữ bất kể ngôn ngữ giao diện hiện tại; câu trả lời theo ngôn ngữ hiện tại. `question` không phải chuỗi thì ném `ValueError`.
 - Câu hỏi chi nhiều nhất trả `t("chart.no_data")` khi tháng hiện tại không có chi tiêu. Câu hỏi ngân sách trả `t("chart.no_data")` khi tháng hiện tại không có ngân sách nào; danh mục có ngân sách nhưng chưa chi vẫn hiển thị hạn mức còn nguyên. Câu hỏi so sánh trả `t("chart.no_data")` khi không danh mục nào có tổng chi tháng trước lớn hơn 0; nếu tháng hiện tại không chi thì tổng chi tháng này của danh mục là 0 và mức giảm là 100%.
 - `answer.compare`: xét danh mục có tổng chi tháng trước lớn hơn 0, chọn danh mục có thay đổi phần trăm tuyệt đối lớn nhất so với tháng hiện tại; hòa điểm lấy `category_id` nhỏ hơn. `{direction}` là `t("answer.up")` hoặc `t("answer.down")`; `{percent}` là giá trị tuyệt đối làm tròn 1 chữ số; `{category}` là nhãn danh mục. `answer.top_category`: `{amount}` = `format_money(tổng chi)`, `{percent}` = tỷ lệ trên tổng chi tháng làm tròn 1 chữ số. Nhãn danh mục: `t("category." + key)` nếu key khác `None`, ngược lại tên lưu trong database.

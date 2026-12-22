@@ -7,6 +7,7 @@ from decimal import Decimal
 
 from budget import get_budget_status
 from i18n import format_money, t
+from search_index import strip_accents
 from stats import monthly_summary, total_by_category
 
 
@@ -53,6 +54,12 @@ _TOP_KEYWORDS = tuple(
         ),
     )
 )
+
+
+def _contains_any(question: str, keywords: tuple[str, ...]) -> bool:
+    """Khớp từ khóa có dấu hoặc không dấu trong câu hỏi."""
+    plain = strip_accents(question)
+    return any(strip_accents(keyword) in plain for keyword in keywords)
 
 
 def _validate_user_id(user_id: object) -> None:
@@ -302,10 +309,10 @@ def ask(
     normalized_question = _normalize_question(question)
     current_month = current_day.strftime("%Y-%m")
 
-    if any(keyword in normalized_question for keyword in _COMPARE_KEYWORDS):
+    if _contains_any(normalized_question, _COMPARE_KEYWORDS):
         return _compare_answer(conn, user_id, current_month)
 
-    if any(keyword in normalized_question for keyword in _BUDGET_KEYWORDS):
+    if _contains_any(normalized_question, _BUDGET_KEYWORDS):
         statuses = get_budget_status(conn, user_id, current_month)
         if not statuses:
             return t("chart.no_data")
@@ -321,7 +328,7 @@ def ask(
             for status in statuses
         )
 
-    if any(keyword in normalized_question for keyword in _TOP_KEYWORDS):
+    if _contains_any(normalized_question, _TOP_KEYWORDS):
         expenses = total_by_category(conn, user_id, current_month, "expense")
         if not expenses:
             return t("chart.no_data")
