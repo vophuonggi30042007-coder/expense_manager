@@ -3,8 +3,20 @@ import hmac as _hmac
 import secrets as _secrets
 import sqlite3 as _sqlite3
 
+from i18n import available_languages
+
 
 _PBKDF2_ITERATIONS = 600_000
+
+
+def _validate_user_id(user_id: object) -> None:
+    """Kiểm tra mã người dùng là số nguyên dương."""
+    if (
+        not isinstance(user_id, int)
+        or isinstance(user_id, bool)
+        or user_id <= 0
+    ):
+        raise ValueError("user_id phải là số nguyên dương.")
 
 
 def register(
@@ -100,3 +112,36 @@ def login(
     if not _hmac.compare_digest(row[1], password_hash):
         return None
     return row[0]
+
+
+def get_user_language(
+    conn: _sqlite3.Connection,
+    user_id: int,
+) -> str:
+    """Trả về ngôn ngữ đã lưu của người dùng."""
+    _validate_user_id(user_id)
+    row = conn.execute(
+        "SELECT language FROM users WHERE id = ?",
+        (user_id,),
+    ).fetchone()
+    if row is None:
+        raise ValueError("Người dùng không tồn tại.")
+    return row[0]
+
+
+def set_user_language(
+    conn: _sqlite3.Connection,
+    user_id: int,
+    code: str,
+) -> bool:
+    """Cập nhật ngôn ngữ đã lưu của người dùng."""
+    _validate_user_id(user_id)
+    if not isinstance(code, str) or code not in available_languages():
+        raise ValueError("Mã ngôn ngữ không được hỗ trợ.")
+
+    with conn:
+        cursor = conn.execute(
+            "UPDATE users SET language = ? WHERE id = ?",
+            (code, user_id),
+        )
+    return cursor.rowcount > 0
