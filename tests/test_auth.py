@@ -4,8 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from auth import login, register
+from auth import (
+    get_user_language,
+    login,
+    register,
+    set_user_language,
+)
 from database import get_connection, init_db
+from i18n import get_language, set_language
 
 
 @pytest.fixture
@@ -138,3 +144,121 @@ def test_same_password_produces_different_password_hashes(
     ).fetchall()
     assert len(rows) == 2
     assert rows[0]["password_hash"] != rows[1]["password_hash"]
+
+
+def test_new_user_has_vietnamese_language(
+    db_connection: sqlite3.Connection,
+) -> None:
+    """Xác nhận người dùng mới mặc định dùng tiếng Việt."""
+    user_id = register(db_connection, "alice", "secret123")
+
+    assert get_user_language(db_connection, user_id) == "vi"
+
+
+@pytest.mark.parametrize("language", ["vi", "en", "zh_TW"])
+def test_set_and_get_user_language(
+    db_connection: sqlite3.Connection,
+    language: str,
+) -> None:
+    """Xác nhận đổi và đọc lại ngôn ngữ người dùng."""
+    user_id = register(db_connection, "alice", "secret123")
+
+    assert set_user_language(db_connection, user_id, language) is True
+    assert get_user_language(db_connection, user_id) == language
+
+
+def test_user_language_persists_after_reopening_database(
+    tmp_path: Path,
+) -> None:
+    """Xác nhận ngôn ngữ còn nguyên sau khi mở lại database."""
+    db_path = tmp_path / "persistent.db"
+    conn = get_connection(str(db_path))
+    init_db(conn)
+    user_id = register(conn, "alice", "secret123")
+    assert set_user_language(conn, user_id, "zh_TW") is True
+    conn.close()
+
+    reopened_conn = get_connection(str(db_path))
+    try:
+        assert get_user_language(reopened_conn, user_id) == "zh_TW"
+    finally:
+        reopened_conn.close()
+
+
+def test_changing_user_language_does_not_affect_other_users(
+    db_connection: sqlite3.Connection,
+) -> None:
+    """Xác nhận đổi ngôn ngữ một người không đổi người còn lại."""
+    first_user_id = register(db_connection, "alice", "secret123")
+    second_user_id = register(db_connection, "bob", "secret123")
+
+    assert set_user_language(db_connection, first_user_id, "en") is True
+    assert get_user_language(db_connection, first_user_id) == "en"
+    assert get_user_language(db_connection, second_user_id) == "vi"
+
+
+def test_user_language_handles_nonexistent_user(
+    db_connection: sqlite3.Connection,
+) -> None:
+    """Xác nhận cập nhật user thiếu trả False và đọc user thiếu báo lỗi."""
+    user_id = register(db_connection, "alice", "secret123")
+    missing_user_id = user_id + 100
+
+    assert set_user_language(db_connection, missing_user_id, "en") is False
+    with pytest.raises(ValueError):
+        get_user_language(db_connection, missing_user_id)
+
+
+@pytest.mark.parametrize("user_id", [0, -1, True, "1", None])
+def test_user_language_rejects_invalid_user_ids(
+    db_connection: sqlite3.Connection,
+    user_id: object,
+) -> None:
+    """Xác nhận hai hàm từ chối user_id không hợp lệ."""
+    assert register(db_connection, "alice", "secret123") == 1
+
+    with pytest.raises(ValueError):
+        get_user_language(db_connection, user_id)
+    with pytest.raises(ValueError):
+        set_user_language(db_connection, user_id, "en")
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "fr",
+        "VI",
+        "",
+        None,
+        5,
+        ["vi"],
+    ],
+)
+def test_set_user_language_rejects_invalid_codes_without_updating(
+    db_connection: sqlite3.Connection,
+    code: object,
+) -> None:
+    """Xác nhận mã sai bị từ chối và không đổi ngôn ngữ đã lưu."""
+    user_id = register(db_connection, "alice", "secret123")
+    assert set_user_language(db_connection, user_id, "en") is True
+
+    with pytest.raises(ValueError):
+        set_user_language(db_connection, user_id, code)
+
+    assert get_user_language(db_connection, user_id) == "en"
+
+
+def test_set_user_language_does_not_change_interface_language(
+    db_connection: sqlite3.Connection,
+) -> None:
+    """Xác nhận đổi ngôn ngữ tài khoản không đổi ngôn ngữ giao diện."""
+    user_id = register(db_connection, "alice", "secret123")
+    previous_language = get_language()
+    set_language("zh_TW")
+    interface_language = get_language()
+
+    try:
+        assert set_user_language(db_connection, user_id, "en") is True
+        assert get_language() == interface_language
+    finally:
+        set_language(previous_language)
