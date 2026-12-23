@@ -48,6 +48,7 @@ from ai_assistant import analyze
 from budget import get_budget_status, set_budget
 from category_ai import build_predictor
 from chat_ai import ChatAssistant
+from chat_answers import compare_total
 from database import get_connection, init_db
 from export import export_csv
 from i18n import format_date, format_money, get_language, set_language, t
@@ -75,6 +76,8 @@ from ui.forms import (
 _accounts = get_connection("/app/accounts.db")
 init_db(_accounts)
 _saved_changes = _accounts.total_changes
+_conn = _user_id = _cache = _chat = None
+_messages: list[dict] = []
 
 
 def _open(conn: sqlite3.Connection, user_id: int, username: str) -> dict:
@@ -85,7 +88,11 @@ def _open(conn: sqlite3.Connection, user_id: int, username: str) -> dict:
     _cache = load_search_cache(conn, user_id)
     _chat = ChatAssistant(conn, user_id, _cache)
     _messages = []
-    return {"username": username, "language": get_language()}
+    return {
+        "username": username,
+        "language": get_language(),
+        "demo": conn is not _accounts,
+    }
 
 
 def demo(username: str = "demo_zh") -> dict:
@@ -132,14 +139,15 @@ def sign_up(username: str, password: str, confirm: str) -> dict:
     return _open(_accounts, user_id, username)
 
 
-def sign_out() -> None:
-    """Bỏ dữ liệu của người dùng ra khỏi các màn hình."""
-    global _conn, _user_id, _cache, _chat, _messages
-    _conn = _user_id = _cache = _chat = None
-    _messages = []
-
-
-sign_out()
+def resume(username: str) -> dict | None:
+    """Mở lại tài khoản đang đăng nhập khi tải lại trang."""
+    row = _accounts.execute(
+        "SELECT id FROM users WHERE username = ?", (username,)
+    ).fetchone()
+    if row is None:
+        return None
+    set_language(auth.get_user_language(_accounts, row["id"]))
+    return _open(_accounts, row["id"], username)
 
 
 def _this_month() -> str:
@@ -327,8 +335,18 @@ def stats(month: str) -> dict:
         row[0]: category_label(row[1], row[2])
         for row in [*current, *previous]
     }
+    total_before, total_now, comparison = compare_total(
+        _conn, _user_id, previous_month, month
+    )
     return {
         "previous": previous_month,
+        "total": {
+            "before": total_before,
+            "now": total_now,
+            "beforeText": format_money(total_before),
+            "nowText": format_money(total_now),
+            "comparison": comparison,
+        },
         "income": format_money(summary["total_income"]),
         "expense": format_money(summary["total_expense"]),
         "balance": format_money(summary["balance"]),
@@ -402,7 +420,7 @@ def chat(text: str) -> None:
 _ACTIONS = {
     action.__name__: action
     for action in (
-        demo, sign_in, sign_up, sign_out, language, home, filters,
+        demo, sign_in, sign_up, resume, language, home, filters,
         search, transaction, suggest, save, remove, csv_text,
         stats, budgets, save_budget, assistant, chat,
     )

@@ -4,7 +4,7 @@ from datetime import date
 
 from ai_assistant import ask
 from budget import get_budget_status, set_budget
-from chat_answers import ChatAnswers
+from chat_answers import ChatAnswers, compare_total
 from chat_parse import Message, split_items
 from i18n import format_date, format_money, t
 from transactions import (
@@ -77,9 +77,17 @@ class ChatAssistant(ChatAnswers):
         )
 
     def _compare(self, message: Message) -> str:
-        """So sánh với tháng trước."""
+        """So sánh tổng chi và danh mục đổi nhiều nhất với tháng trước."""
+        last_month = Message("last month", message.today).start
+        _before, _now, text = compare_total(
+            self.conn,
+            self.user_id,
+            last_month.strftime("%Y-%m"),
+            message.today.strftime("%Y-%m"),
+        )
         today = message.today.isoformat()
-        return ask(self.conn, self.user_id, "last month", today=today)
+        detail = ask(self.conn, self.user_id, "last month", today=today)
+        return text if detail == t("chart.no_data") else f"{text}\n{detail}"
 
     def _entry_category(self, message: Message) -> int:
         """Chọn danh mục cho khoản mới, không chắc thì để vào mục khác."""

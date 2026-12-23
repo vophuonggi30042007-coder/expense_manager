@@ -1,5 +1,5 @@
 // Màn hình của bản web. Mọi tính toán do các file Python trong dự án làm.
-import * as art from "./art.js?v=8";
+import * as art from "./art.js?v=10";
 
 const VERSION = "314.0.8";
 const SOURCES = [
@@ -37,7 +37,8 @@ const WEB_TEXT = {
   zh_TW: {
     unsaved: "無法儲存資料，重新整理後會消失。",
     failed: "無法啟動，請檢查網路後重新整理。",
-    intro: "這是你這個月的收支狀況。", demo: "使用示範帳號（不用註冊）",
+    intro: "這是你這個月的收支狀況。", demo: "先看示範資料",
+    demoName: "示範帳號",
     or: "或", wait: "請稍等…",
     hint: "帳號和資料只存在這個瀏覽器裡。換裝置看不到，忘記密碼也無法找回。",
     than: "比上個月", last: "上個月", all: "查看全部", total: "總支出",
@@ -46,7 +47,7 @@ const WEB_TEXT = {
     unsaved: "Your data could not be saved and will be lost on reload.",
     failed: "Could not start. Check your connection and reload.",
     intro: "Here is how your money is doing this month.",
-    demo: "Try the demo account (no sign-up)", or: "or",
+    demo: "Back to the demo data", demoName: "Demo account", or: "or",
     wait: "Please wait…",
     hint: "Your account and data stay in this browser only. They do not "
       + "follow you to other devices, and a lost password cannot be recovered.",
@@ -57,7 +58,7 @@ const WEB_TEXT = {
     unsaved: "Không lưu được dữ liệu, tải lại trang sẽ mất.",
     failed: "Không khởi động được. Kiểm tra mạng rồi tải lại trang.",
     intro: "Tình hình thu chi tháng này của bạn.",
-    demo: "Dùng tài khoản mẫu (không cần đăng ký)", or: "hoặc",
+    demo: "Quay lại dữ liệu mẫu", demoName: "Tài khoản mẫu", or: "hoặc",
     wait: "Chờ một chút…",
     hint: "Tài khoản và dữ liệu chỉ nằm trong trình duyệt này. Đổi máy sẽ "
       + "không thấy, quên mật khẩu thì không lấy lại được.",
@@ -73,7 +74,7 @@ const texts = {};
 const state = {
   language: "zh_TW", page: "menu.home", query: "", category: null,
   month: null, sort: 0, statsMonth: null, budgetMonth: null,
-  user: null, registering: false,
+  user: null, demo: true, signingIn: false, registering: false,
 };
 const CLEAN_STATE = { ...state };
 let python;
@@ -402,11 +403,19 @@ function showStats() {
   const { months } = call("filters");
   const month = state.statsMonth ?? months[0];
   const data = call("stats", month);
+  const { total } = data;
   const chip = (color) =>
     el("i", { className: "chip", style: `background:${color}` });
-  const top = Math.max(1, ...data.bars.flatMap((b) => [b.before, b.now]));
+  // Tổng chi luôn dài nhất nên dùng chung thước đo cho mọi dòng.
+  const top = Math.max(1, total.before, total.now);
   const line = (value, text, color) => el("div", { className: "line" },
     el("i", { style: `background:${color};width:${value / top * 72}%` }), text);
+  const pair = (item, label, style = "") =>
+    el("div", { className: `pair ${style}` }, el("span", {}, label),
+      el("div", {}, line(item.before, item.beforeText, BEFORE_COLOR),
+        line(item.now, item.nowText, NOW_COLOR)));
+  const color = !total.before || total.now === total.before ? "muted"
+    : total.now > total.before ? "red" : "green";
   page.append(el("h2", {}, t("menu.statistics")),
     el("div", { className: "bar" }, field(t("common.month"), select(
       months.map((m) => [m, m]), month,
@@ -424,10 +433,9 @@ function showStats() {
           el("div", { className: "keys" },
             el("span", {}, chip(BEFORE_COLOR), data.previous),
             el("span", {}, chip(NOW_COLOR), month)),
-          ...data.bars.map((b) => el("div", { className: "pair" },
-            el("span", {}, b.label), el("div", {},
-              line(b.before, b.beforeText, BEFORE_COLOR),
-              line(b.now, b.nowText, NOW_COLOR)))))
+          ...data.bars.map((b) => pair(b, b.label)),
+          pair(total, web("total"), "total"),
+          el("p", { className: `comparison ${color}` }, total.comparison))
           : el("p", { className: "muted" }, t("chart.no_data")))));
 }
 
@@ -532,11 +540,13 @@ function renderShell() {
 
 function render() {
   renderShell();
-  document.body.classList.toggle("signed-out", !state.user);
-  $("user").textContent = state.user ?? "";
-  $("sign-out").textContent = t("common.logout");
+  document.body.classList.toggle("signing-in", state.signingIn);
+  $("user").textContent = state.demo ? web("demoName") : state.user;
+  $("account").hidden = false;
+  $("account").textContent = state.demo
+    ? `${t("auth.login")} / ${t("auth.register")}` : t("common.logout");
   page.replaceChildren();
-  if (state.user) PAGES[state.page][0](); else showLogin();
+  if (state.signingIn) showLogin(); else PAGES[state.page][0]();
 }
 
 function changeLanguage(code) {
@@ -544,9 +554,20 @@ function changeLanguage(code) {
   if (python) { call("language", code); render(); } else renderShell();
 }
 
+// Nhớ người đang đăng nhập trong tab này, đóng tab là hết.
+function remember(username) {
+  try { sessionStorage.setItem("user", username); } catch { /* bị chặn */ }
+}
+
+function remembered() {
+  try { return sessionStorage.getItem("user"); } catch { return null; }
+}
+
 function enter(session) {
-  Object.assign(state, CLEAN_STATE,
-    { user: session.username, language: session.language });
+  Object.assign(state, CLEAN_STATE, {
+    user: session.username, demo: session.demo, language: session.language,
+  });
+  remember(session.demo ? "" : session.username);
   render();
   scrollTo(0, 0);
 }
@@ -602,15 +623,18 @@ function showLogin() {
           onclick: () => { state.registering = !creating; render(); },
         }, t(creating ? "auth.login" : "auth.register"))),
       el("p", { className: "or muted" }, web("or")),
-      button(web("demo"), () => enter(call("demo")), "wide"),
+      button(web("demo"), () => {
+        state.signingIn = false;
+        render();
+      }, "wide"),
       el("p", { className: "muted hint" }, web("hint")))));
 }
 
 $("language").addEventListener("change", (event) =>
   changeLanguage(event.target.value));
-$("sign-out").addEventListener("click", () => {
-  call("sign_out");
-  Object.assign(state, CLEAN_STATE, { language: state.language });
+$("account").addEventListener("click", () => {
+  if (!state.demo) { enter(call("demo")); return; }
+  state.signingIn = true;
   render();
 });
 
@@ -698,7 +722,8 @@ async function start() {
   runtime.runPython("import sys; sys.path.insert(0, '/app')");
   python = runtime.pyimport("bridge").call;
   call("language", state.language);
-  render();
+  const username = remembered();
+  enter((username && call("resume", username)) || call("demo"));
 }
 
 start().catch((error) => {

@@ -83,6 +83,10 @@
   "stats.this_month": "這個月",
   "stats.total_income": "總收入",
   "stats.total_expense": "總支出",
+  "stats.total_more": "{curr} 比 {prev} 多花了 {amount}（+{percent}%）。",
+  "stats.total_less": "{curr} 比 {prev} 少花了 {amount}（-{percent}%）。",
+  "stats.total_same": "{curr} 和 {prev} 的總支出一樣。",
+  "stats.total_no_previous": "{prev} 沒有支出，無法比較。",
   "stats.balance": "結餘",
 
   "chart.pie_title": "各類別支出比例 - {month}",

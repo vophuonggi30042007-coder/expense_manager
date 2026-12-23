@@ -280,7 +280,7 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 ### 14.4 Bản web dùng thử
 - `index.html` và `web/` chạy trên GitHub Pages. Trình duyệt tải Pyodide (Python bản WebAssembly) rồi chạy chính các module của dự án; `web/bridge.py` là cầu nối, `web/app.js` chỉ vẽ màn hình.
 - Đăng ký, đăng nhập bằng `auth.py`. Tài khoản riêng nằm trong một file SQLite, chép vào IndexedDB của trình duyệt sau mỗi lần ghi, nên không đồng bộ sang máy khác. Tab khác vừa lưu thì tab này tải lại, tránh ghi đè.
-- Tài khoản mẫu `demo_zh` nằm trong database `:memory:`, đăng xuất hoặc tải lại trang là về dữ liệu ban đầu. Bản web không có quản lý danh mục và biểu đồ matplotlib như bản desktop.
+- Mở trang là vào thẳng tài khoản mẫu `demo_zh` trong database `:memory:`; tải lại trang là về dữ liệu ban đầu. Nút đăng nhập / đăng ký ở cuối menu; đăng xuất thì quay về tài khoản mẫu. Tab đang đăng nhập được nhớ bằng `sessionStorage`. Trang thống kê có thêm so sánh tổng chi với tháng trước (`compare_total`). Bản web không có quản lý danh mục và biểu đồ matplotlib như bản desktop.
 
 ## 15. Quy tắc code
 

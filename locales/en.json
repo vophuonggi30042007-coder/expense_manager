@@ -83,6 +83,10 @@
   "stats.this_month": "This month",
   "stats.total_income": "Total income",
   "stats.total_expense": "Total expense",
+  "stats.total_more": "{curr} is {amount} higher than {prev} (+{percent}%).",
+  "stats.total_less": "{curr} is {amount} lower than {prev} (-{percent}%).",
+  "stats.total_same": "{curr} and {prev} have the same total.",
+  "stats.total_no_previous": "{prev} has no expenses to compare with.",
   "stats.balance": "Balance",
 
   "chart.pie_title": "Spending share by category - {month}",

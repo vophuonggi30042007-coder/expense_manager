@@ -83,6 +83,10 @@
   "stats.this_month": "Tháng này",
   "stats.total_income": "Tổng thu",
   "stats.total_expense": "Tổng chi",
+  "stats.total_more": "{curr} chi nhiều hơn {prev} {amount} (+{percent}%).",
+  "stats.total_less": "{curr} chi ít hơn {prev} {amount} (-{percent}%).",
+  "stats.total_same": "Tổng chi {curr} bằng {prev}.",
+  "stats.total_no_previous": "{prev} không có khoản chi nào nên chưa so sánh được.",
   "stats.balance": "Số dư",
 
   "chart.pie_title": "Tỷ lệ chi tiêu theo danh mục - {month}",

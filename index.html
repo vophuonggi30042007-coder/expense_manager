@@ -9,9 +9,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..800&display=swap">
 <!-- Sửa file trong web/ thì tăng số v để trình duyệt không dùng bản cũ. -->
-<link rel="stylesheet" href="web/style.css?v=8">
+<link rel="stylesheet" href="web/style.css?v=10">
 </head>
-<body class="signed-out">
+<body>
 <nav class="side">
   <div class="logo">
     <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#6d4fd6"/><path d="M11 29v-7M20 29V12M29 29V18" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
@@ -26,7 +26,7 @@
     </select>
     <div class="account">
       <span id="user"></span>
-      <button type="button" class="link" id="sign-out">登出</button>
+      <button type="button" class="button small" id="account" hidden></button>
     </div>
   </div>
 </nav>
@@ -47,6 +47,6 @@
   }
   addEventListener("error", startFailed);
 </script>
-<script type="module" src="web/app.js?v=8" onerror="startFailed()"></script>
+<script type="module" src="web/app.js?v=10" onerror="startFailed()"></script>
 </body>
 </html>

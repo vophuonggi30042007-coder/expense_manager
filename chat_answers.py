@@ -16,6 +16,31 @@ from stats import monthly_summary, total_by_category
 _MAX_ROWS = 5
 
 
+def compare_total(
+    conn: sqlite3.Connection,
+    user_id: int,
+    previous: str,
+    month: str,
+) -> tuple[float, float, str]:
+    """Trả tổng chi hai tháng và một câu so sánh."""
+    before = monthly_summary(conn, user_id, previous)["total_expense"]
+    now = monthly_summary(conn, user_id, month)["total_expense"]
+    if before == 0:
+        name = "stats.total_no_previous"
+    elif now == before:
+        name = "stats.total_same"
+    else:
+        name = "stats.total_more" if now > before else "stats.total_less"
+    text = t(
+        name,
+        prev=previous,
+        curr=month,
+        amount=format_money(abs(now - before)),
+        percent=round(abs(now / before - 1) * 100, 1) if before else 0,
+    )
+    return before, now, text
+
+
 class ChatAnswers:
     """Tính câu trả lời từ SQL, inverted index và Naive Bayes."""
 
