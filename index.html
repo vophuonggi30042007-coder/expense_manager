@@ -8,7 +8,8 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%236d4fd6'/%3E%3Cpath d='M3 9h2v4H3zm4-5h2v9H7zm4 3h2v6h-2z' fill='%23ffffff'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..800&display=swap">
-<link rel="stylesheet" href="web/style.css">
+<!-- Sửa file trong web/ thì tăng số v để trình duyệt không dùng bản cũ. -->
+<link rel="stylesheet" href="web/style.css?v=6">
 </head>
 <body>
 <nav class="side">
@@ -32,6 +33,16 @@
   </div>
 </main>
 <dialog id="dialog"></dialog>
-<script type="module" src="web/app.js"></script>
+<script>
+  // Lỗi khi khởi động thì báo ra, không để vòng tròn quay mãi.
+  function startFailed() {
+    const text = document.getElementById("loading");
+    if (!text) return;
+    text.textContent = "啟動失敗，請按 Ctrl+F5 重新整理。";
+    document.querySelector(".spinner")?.remove();
+  }
+  addEventListener("error", startFailed);
+</script>
+<script type="module" src="web/app.js?v=6" onerror="startFailed()"></script>
 </body>
 </html>

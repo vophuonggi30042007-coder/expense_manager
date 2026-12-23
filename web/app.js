@@ -1,5 +1,5 @@
 // Màn hình của bản web. Mọi tính toán do các file Python trong dự án làm.
-import * as art from "./art.js";
+import * as art from "./art.js?v=6";
 
 const VERSION = "314.0.8";
 const SOURCES = [
@@ -515,7 +515,7 @@ $("language").addEventListener("change", (event) => {
 });
 
 async function download(path) {
-  const response = await fetch(path);
+  const response = await fetch(path, { cache: "no-cache" });
   if (!response.ok) throw new Error(`${path}: ${response.status}`);
   return response.text();
 }
