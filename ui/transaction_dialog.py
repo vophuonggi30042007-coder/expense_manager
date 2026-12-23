@@ -6,6 +6,7 @@ from collections.abc import Callable
 from datetime import date
 from tkinter import ttk
 
+from category_ai import build_predictor
 from i18n import format_money, get_language, t
 from search_index import SearchCache
 from transactions import add_transaction, update_transaction
@@ -44,6 +45,9 @@ class TransactionDialog(tk.Toplevel):
         )
         self.note = tk.StringVar(value=old.get("note") or "")
         self._category_ids: list[int] = []
+        # Đang sửa hoặc người dùng đã tự chọn thì AI không đổi nữa.
+        self._chosen_by_user = transaction is not None
+        self._predictor = build_predictor(conn, user_id)
 
         self.title(t("tx.edit_title" if old else "tx.add_title"))
         self.transient(parent.winfo_toplevel())
@@ -57,16 +61,17 @@ class TransactionDialog(tk.Toplevel):
                 text=t(f"common.{value}"),
                 value=value,
                 variable=self.type,
-                command=self.load_categories,
+                command=self._choose_type,
             ).pack(side="left", padx=(0, 16))
         self.category_box = ttk.Combobox(body, state="readonly", width=30)
-        amount_entry = ttk.Entry(body, textvariable=self.amount, width=32)
+        self.category_box.bind("<<ComboboxSelected>>", self._choose_category)
+        note_entry = ttk.Entry(body, textvariable=self.note, width=32)
         rows = (
+            ("common.note", note_entry),
             ("common.type", types),
             ("common.category", self.category_box),
-            ("common.amount", amount_entry),
+            ("common.amount", ttk.Entry(body, textvariable=self.amount)),
             ("common.date", ttk.Entry(body, textvariable=self.date)),
-            ("common.note", ttk.Entry(body, textvariable=self.note)),
         )
         for index, (key, widget) in enumerate(rows):
             ttk.Label(body, text=t(key)).grid(
@@ -98,7 +103,8 @@ class TransactionDialog(tk.Toplevel):
             )
         self.bind("<Return>", lambda _event: self.submit())
         self.bind("<Escape>", lambda _event: self.destroy())
-        amount_entry.focus_set()
+        self.note.trace_add("write", lambda *_args: self.suggest_category())
+        note_entry.focus_set()
         place_dialog(self, parent)
 
     def load_categories(self) -> None:
@@ -111,6 +117,34 @@ class TransactionDialog(tk.Toplevel):
         self._category_ids = [category_id for category_id, _ in categories]
         self.category_box.configure(values=[name for _, name in categories])
         self.category_box.current(0)
+
+    def _choose_type(self) -> None:
+        """Đổi loại thu hoặc chi theo ý người dùng."""
+        self.load_categories()
+        self._choose_category()
+
+    def _choose_category(self, _event: object = None) -> None:
+        """Ghi nhận người dùng tự chọn, AI không ghi đè."""
+        self.category_box.selection_clear()
+        self._chosen_by_user = True
+        self.message.clear()
+
+    def suggest_category(self) -> None:
+        """Để AI chọn danh mục theo ghi chú đang gõ."""
+        if self._chosen_by_user:
+            return
+        category_id = self._predictor.predict(self.note.get())
+        if category_id is None:
+            self.message.clear()
+            return
+        row = self.conn.execute(
+            "SELECT type FROM categories WHERE id = ?",
+            (category_id,),
+        ).fetchone()
+        self.type.set(row["type"])
+        self.load_categories()
+        self.category_box.current(self._category_ids.index(category_id))
+        self.message.show("tx.ai_category", category=self.category_box.get())
 
     def submit(self) -> None:
         """Kiểm tra dữ liệu rồi lưu giao dịch."""

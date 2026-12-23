@@ -148,5 +148,6 @@
   "assistant.alerts": "本月提醒",
   "assistant.example_top": "這個月花最多的是什麼？",
   "assistant.example_budget": "預算還剩多少？",
-  "assistant.example_compare": "跟上個月相比如何？"
+  "assistant.example_compare": "跟上個月相比如何？",
+  "tx.ai_category": "AI 已自動選擇類別：{category}"
 }

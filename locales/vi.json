@@ -148,5 +148,6 @@
   "assistant.alerts": "Cảnh báo tháng này",
   "assistant.example_top": "Tháng này tôi chi nhiều nhất cho gì?",
   "assistant.example_budget": "Ngân sách còn lại bao nhiêu?",
-  "assistant.example_compare": "So với tháng trước thì sao?"
+  "assistant.example_compare": "So với tháng trước thì sao?",
+  "tx.ai_category": "AI đã chọn danh mục: {category}"
 }

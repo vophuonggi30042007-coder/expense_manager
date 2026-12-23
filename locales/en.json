@@ -148,5 +148,6 @@
   "assistant.alerts": "Alerts this month",
   "assistant.example_top": "What have I spent the most on this month?",
   "assistant.example_budget": "How much budget is left?",
-  "assistant.example_compare": "How does it compare with last month?"
+  "assistant.example_compare": "How does it compare with last month?",
+  "tx.ai_category": "AI picked the category: {category}"
 }

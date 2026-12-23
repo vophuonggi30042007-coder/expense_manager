@@ -317,3 +317,47 @@ def test_font_follows_language(app: App) -> None:
         assert font.cget("family") == "Microsoft JhengHei UI"
     app.change_language("vi")
     assert font.cget("family") == original
+
+
+def test_ai_selects_category_until_user_chooses(app: App) -> None:
+    """Xác nhận AI chọn theo ghi chú nhưng không ghi đè người dùng."""
+    _enter(app)
+    app.view.transactions.add()
+    dialog = _dialog(app, TransactionDialog)
+    dialog.note.set("機車加油")
+    assert dialog.category_box.get() == t("category.transport")
+    assert dialog.message.key == "tx.ai_category"
+    dialog.note.set("打工薪水")
+    assert dialog.type.get() == "income"
+    assert dialog.category_box.get() == t("category.parttime")
+    dialog.note.set("學校午餐")
+    assert dialog.type.get() == "expense"
+    assert dialog.category_box.get() == t("category.food")
+
+    dialog.category_box.current(4)
+    dialog.category_box.event_generate("<<ComboboxSelected>>")
+    chosen = dialog.category_box.get()
+    dialog.note.set("機車加油")
+    assert dialog.category_box.get() == chosen
+    dialog.amount.set("90")
+    dialog.submit()
+    row = list_transactions(app.conn, app.user_id)[0]
+    assert (row["note"], row["amount"]) == ("機車加油", 90.0)
+
+    app.view.transactions.add()
+    again = _dialog(app, TransactionDialog)
+    again.note.set("機車加油")
+    assert again.category_box.get() == chosen
+
+
+def test_editing_note_keeps_saved_category(app: App) -> None:
+    """Xác nhận sửa ghi chú của giao dịch cũ không đổi danh mục."""
+    _enter(app)
+    _add(app, "50", "學校午餐")
+    tab = app.view.transactions
+    tab.tree.selection_set(tab.tree.get_children()[0])
+    tab.edit()
+    dialog = _dialog(app, TransactionDialog)
+    before = dialog.category_box.get()
+    dialog.note.set("機車加油")
+    assert dialog.category_box.get() == before

@@ -11,7 +11,7 @@
 | 14 | File Structure | Inverted index, hash table |
 | 8, 9 | Algorithms & Efficiency | Sắp xếp, binary search, Big-O |
 | 15 | Databases | SQLite, thống kê bằng SQL |
-| 20 | Artificial Intelligence | Agent theo luật, cảnh báo ngân sách |
+| 20 | Artificial Intelligence | Naive Bayes đoán danh mục, agent theo luật cảnh báo ngân sách |
 
 ## 2. Công nghệ
 
@@ -31,6 +31,7 @@ expense_manager/
 ├── charts.py
 ├── budget.py
 ├── ai_assistant.py
+├── category_ai.py     # đoán danh mục từ ghi chú (Naive Bayes)
 ├── export.py
 ├── i18n.py
 ├── settings.py        # đọc, ghi settings.json
@@ -204,6 +205,12 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - `ask` nhận từ khóa của cả ba ngôn ngữ bất kể ngôn ngữ giao diện hiện tại; câu trả lời theo ngôn ngữ hiện tại. `question` không phải chuỗi thì ném `ValueError`.
 - Câu hỏi chi nhiều nhất trả `t("chart.no_data")` khi tháng hiện tại không có chi tiêu. Câu hỏi ngân sách trả `t("chart.no_data")` khi tháng hiện tại không có ngân sách nào; danh mục có ngân sách nhưng chưa chi vẫn hiển thị hạn mức còn nguyên. Câu hỏi so sánh trả `t("chart.no_data")` khi không danh mục nào có tổng chi tháng trước lớn hơn 0; nếu tháng hiện tại không chi thì tổng chi tháng này của danh mục là 0 và mức giảm là 100%.
 - `answer.compare`: xét danh mục có tổng chi tháng trước lớn hơn 0, chọn danh mục có thay đổi phần trăm tuyệt đối lớn nhất so với tháng hiện tại; hòa điểm lấy `category_id` nhỏ hơn. `{direction}` là `t("answer.up")` hoặc `t("answer.down")`; `{percent}` là giá trị tuyệt đối làm tròn 1 chữ số; `{category}` là nhãn danh mục. `answer.top_category`: `{amount}` = `format_money(tổng chi)`, `{percent}` = tỷ lệ trên tổng chi tháng làm tròn 1 chữ số. Nhãn danh mục: `t("category." + key)` nếu key khác `None`, ngược lại tên lưu trong database.
+
+### 11.1 category_ai.py
+- `CategoryPredictor`: Naive Bayes đa thức tự cài, không dùng thư viện học máy. `learn(note, category_id, weight)`, `predict(note) -> int | None`.
+- Từ lấy từ `normalize` của `search_index.py`, bỏ dấu. Dùng log xác suất và làm trơn. Trả `None` khi không có từ nào đã học hoặc xác suất cao nhất dưới 50%.
+- `build_predictor(conn, user_id)`: học ví dụ ban đầu của danh mục mặc định (trọng số 1) và giao dịch của đúng người dùng đó (trọng số 3), nên sửa danh mục là lần sau AI đoán theo.
+- Form thêm giao dịch: gõ ghi chú thì tự chọn loại và danh mục, hiện `tx.ai_category`. Người dùng đã tự chọn hoặc đang sửa giao dịch cũ thì AI không ghi đè.
 
 ## 12. export.py
 
