@@ -118,9 +118,6 @@ def home() -> dict:
     month = _this_month()
     summary = monthly_summary(_conn, _user_id, month)
     before = monthly_summary(_conn, _user_id, shift_month(month, -1))
-    statuses = get_budget_status(_conn, _user_id, month)
-    limit = sum(row["limit"] for row in statuses)
-    spent = sum(row["spent"] for row in statuses)
     return {
         "month": month,
         "income": format_money(summary["total_income"]),
@@ -133,13 +130,8 @@ def home() -> dict:
             summary["total_expense"], before["total_expense"]
         ),
         "balanceBefore": format_money(before["balance"]),
-        "budgetLeft": format_money(round(limit - spent, 2)),
-        "budgetNegative": spent > limit,
-        "budgetUsed": round(spent / limit * 100, 1) if limit else None,
-        "rows": _rows(_cache.search()[:5]),
-        "slices": stats(month)["slices"],
-        "budgets": budgets(month)["items"][:4],
-        "alerts": analyze(_conn, _user_id, month),
+        "negative": summary["balance"] < 0,
+        "rows": _rows(_cache.search()[:10]),
     }
 
 

@@ -34,31 +34,21 @@ const PAGES = {
 // Chữ chỉ có ở bản web; phần còn lại lấy từ locales/ của ứng dụng.
 const WEB_TEXT = {
   zh_TW: {
-    note: "網頁示範版。資料只在你的瀏覽器裡，重新整理就會還原。",
-    source: "看原始碼", failed: "無法啟動，請檢查網路後重新整理。",
-    greet: ["早安！", "午安！", "晚安！"], intro: "這是你這個月的收支狀況。",
-    search: "搜尋備註…", than: "比上個月", last: "上個月", used: "已使用",
-    left: "預算剩餘", all: "查看全部", tip: "AI 小提醒", total: "總支出",
+    failed: "無法啟動，請檢查網路後重新整理。",
+    intro: "這是你這個月的收支狀況。",
+    than: "比上個月", last: "上個月", all: "查看全部", total: "總支出",
   },
   en: {
-    note: "Web demo. Data stays in your browser and resets on reload.",
-    source: "View source",
     failed: "Could not start. Check your connection and reload.",
-    greet: ["Good morning!", "Good afternoon!", "Good evening!"],
     intro: "Here is how your money is doing this month.",
-    search: "Search notes…", than: "vs last month", last: "Last month",
-    used: "Used", left: "Budget left", all: "View all", tip: "AI tip",
+    than: "vs last month", last: "Last month", all: "View all",
     total: "Total",
   },
   vi: {
-    note: "Bản web dùng thử. Dữ liệu chỉ ở trình duyệt, tải lại là về như cũ.",
-    source: "Xem mã nguồn",
     failed: "Không khởi động được. Kiểm tra mạng rồi tải lại trang.",
-    greet: ["Chào buổi sáng!", "Chào buổi chiều!", "Chào buổi tối!"],
     intro: "Tình hình thu chi tháng này của bạn.",
-    search: "Tìm trong ghi chú…", than: "so với tháng trước",
-    last: "Tháng trước", used: "Đã dùng", left: "Ngân sách còn lại",
-    all: "Xem tất cả", tip: "AI nhắc bạn", total: "Tổng chi",
+    than: "so với tháng trước", last: "Tháng trước", all: "Xem tất cả",
+    total: "Tổng chi",
   },
 };
 
@@ -178,11 +168,6 @@ function change(value, goodWhenUp) {
     el("span", { className: "muted" }, web("than")));
 }
 
-function heading(text, target) {
-  return el("div", { className: "heading" }, el("h3", {}, text),
-    button(web("all"), () => go(target), "small"));
-}
-
 function legend(slices) {
   return el("div", { className: "legend" }, ...slices.map((slice) =>
     el("div", {}, el("i", {
@@ -206,73 +191,28 @@ function budgetRow(item) {
         .map((name) => el("span", {}, `${t(`budget.${name}`)} ${item[name]}`)))));
 }
 
+// Trang chính chỉ có số liệu cơ bản, chi tiết nằm ở từng mục riêng.
 function showHome() {
   const data = call("home");
-  const hour = new Date().getHours();
-  const greeting = web("greet")[hour < 12 ? 0 : hour < 18 ? 1 : 2];
-  const query = el("input", {
-    type: "search", placeholder: web("search"), "aria-label": web("search"),
-  });
+  const muted = (text) => el("p", { className: "muted" }, text);
   const card = (label, value, color, note, image) =>
     el("section", { className: "card figure" },
       el("div", {}, el("p", {}, label),
         el("b", { className: color }, value), note),
       picture(art[image], "art"));
-  const muted = (text) => el("p", { className: "muted" }, text);
-  const tips = data.alerts.slice(0, 2).map((alert) => alert.message);
   page.append(
     el("header", { className: "hello" },
-      el("div", {}, el("h2", {}, `${greeting} 👋`), muted(web("intro"))),
-      el("form", {
-        className: "pill", role: "search",
-        onsubmit: (event) => {
-          event.preventDefault();
-          state.query = query.value;
-          go("menu.transactions");
-        },
-      }, "🔍", query),
-      el("button", {
-        type: "button", className: "bell",
-        "aria-label": `${t("assistant.alerts")}: ${data.alerts.length}`,
-        onclick: () => go("menu.assistant"),
-      }, "🔔", data.alerts.length
-        ? el("span", { className: "count" }, data.alerts.length) : null)),
+      el("h2", {}, "Hello! 👋"), muted(web("intro"))),
     el("div", { className: "cards" },
-      card(t("stats.balance"), data.balance,
-        data.balance.startsWith("-") ? "red" : "",
+      card(t("stats.balance"), data.balance, data.negative ? "red" : "",
         muted(`${web("last")} ${data.balanceBefore}`), "wallet"),
       card(t("stats.total_income"), data.income, "",
         change(data.incomeChange, true), "sack"),
       card(t("stats.total_expense"), data.expense, "",
-        change(data.expenseChange, false), "bag"),
-      card(web("left"), data.budgetLeft, data.budgetNegative ? "red" : "",
-        muted(data.budgetUsed === null
-          ? "–" : `${web("used")} ${data.budgetUsed}%`), "coins")),
-    el("div", { className: "board" },
-      el("section", { className: "card" },
-        heading(t("chart.pie_title", { month: data.month }), "menu.statistics"),
-        data.slices.length ? el("div", { className: "pie" },
-          donut(data.slices, data.expense), legend(data.slices))
-          : muted(t("chart.no_data"))),
-      el("section", { className: "card" },
-        heading(t("home.recent"), "menu.transactions"),
-        el("div", { className: "recent" }, ...data.rows.map((row) =>
-          el("div", {}, icon(row.key),
-            el("div", {}, el("b", {}, row.note || row.category),
-              muted(`${row.category}・${row.date}`)),
-            el("b", { className: row.type === "income" ? "green" : "" },
-              `${row.type === "income" ? "+" : "-"}${row.amount}`))))),
-      el("section", { className: "card" },
-        heading(t("menu.budget"), "menu.budget"),
-        data.budgets.length
-          ? el("div", { className: "budgets" }, ...data.budgets.map(budgetRow))
-          : muted(t("common.no_data"))),
-      el("section", { className: "card tip" },
-        el("div", {}, el("h3", {}, `💡 ${web("tip")}`),
-          ...(tips.length ? tips : [t("assistant.no_alerts")])
-            .map((text) => el("p", {}, text)),
-          button(web("all"), () => go("menu.assistant"), "small")),
-        picture(art.cat, "cat"))));
+        change(data.expenseChange, false), "bag")),
+    el("div", { className: "heading" }, el("h3", {}, t("home.recent")),
+      button(web("all"), () => go("menu.transactions"), "small")),
+    table(data.rows));
 }
 
 let notice = null;
@@ -546,8 +486,6 @@ function renderShell() {
     { zh_TW: "zh-Hant", en: "en", vi: "vi" }[state.language];
   document.title = t("app.title");
   $("brand").textContent = t("app.title");
-  $("note").textContent = web("note");
-  $("source").textContent = web("source");
   $("language").value = state.language;
   $("menu").replaceChildren(...Object.entries(PAGES).map(([key, [, path]]) => {
     const item = el("button", {
@@ -569,7 +507,6 @@ function render() {
   PAGES[state.page][0]();
 }
 
-$("piggy").innerHTML = art.piggy;
 $("language").addEventListener("change", (event) => {
   state.language = event.target.value;
   if (!python) { renderShell(); return; }
