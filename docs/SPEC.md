@@ -265,6 +265,10 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - Xuất CSV theo tháng đang lọc; không lọc tháng thì xuất tất cả. Không ghi được file thì hiện `error.export_failed`.
 - Thẻ ngân sách cho đặt hạn mức trước cho tháng sau.
 
+### 14.4 Bản web dùng thử
+- `index.html` và `web/` chạy trên GitHub Pages. Trình duyệt tải Pyodide (Python bản WebAssembly) rồi chạy chính các module của dự án; `web/bridge.py` là cầu nối, `web/app.js` chỉ vẽ màn hình.
+- Dùng tài khoản mẫu `demo_zh` trong database `:memory:`, tải lại trang là về dữ liệu ban đầu. Không có đăng nhập, quản lý danh mục và biểu đồ matplotlib như bản desktop.
+
 ## 15. Quy tắc code
 
 - Mỗi lần một file; type hint và docstring cho mọi hàm.
