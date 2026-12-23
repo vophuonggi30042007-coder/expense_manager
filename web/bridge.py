@@ -5,8 +5,8 @@ Bản web dùng lại nguyên code tìm kiếm, sắp xếp, SQL và AI. Chỉ p
 """
 
 import hashlib
-import hmac
 import json
+import sqlite3
 from datetime import date
 
 
@@ -17,10 +17,25 @@ def _pbkdf2_hmac(
     iterations: int,
 ) -> bytes:
     """Bản Python của PBKDF2, vì Python trong trình duyệt không có sẵn."""
-    block = hmac.new(password, salt + b"\x00\x00\x00\x01", name).digest()
+    size = hashlib.new(name).block_size
+    if len(password) > size:
+        password = hashlib.new(name, password).digest()
+    key = password.ljust(size, b"\x00")
+    # Băm sẵn hai khóa rồi chép lại, nhanh hơn tạo HMAC mới mỗi vòng.
+    inner = hashlib.new(name, bytes(byte ^ 0x36 for byte in key))
+    outer = hashlib.new(name, bytes(byte ^ 0x5C for byte in key))
+
+    def mac(data: bytes) -> bytes:
+        """Tính một lần HMAC."""
+        first, second = inner.copy(), outer.copy()
+        first.update(data)
+        second.update(first.digest())
+        return second.digest()
+
+    block = mac(salt + b"\x00\x00\x00\x01")
     result = int.from_bytes(block, "big")
     for _ in range(iterations - 1):
-        block = hmac.new(password, block, name).digest()
+        block = mac(block)
         result ^= int.from_bytes(block, "big")
     return result.to_bytes(len(block), "big")
 
@@ -29,13 +44,14 @@ if not hasattr(hashlib, "pbkdf2_hmac"):
     hashlib.pbkdf2_hmac = _pbkdf2_hmac
 
 import auth
-from ai_assistant import analyze, ask
+from ai_assistant import analyze
 from budget import get_budget_status, set_budget
 from category_ai import build_predictor
+from chat_ai import ChatAssistant
 from database import get_connection, init_db
 from export import export_csv
 from i18n import format_date, format_money, get_language, set_language, t
-from seed_data import seed
+from seed_data import ACCOUNTS, PASSWORD, seed
 from sorting_search import sort_transactions
 from stats import monthly_summary, total_by_category
 from transactions import (
@@ -50,15 +66,80 @@ from ui.forms import (
     month_options,
     parse_amount,
     shift_month,
+    validate_login,
+    validate_registration,
 )
 
 
-# Bản web chỉ có tài khoản mẫu, không có mật khẩu thật cần bảo vệ.
-auth._PBKDF2_ITERATIONS = 1
-_conn = get_connection(":memory:")
-init_db(_conn)
-_user_id = seed(_conn, username="demo_zh")
-_cache = load_search_cache(_conn, _user_id)
+# JavaScript chép file này vào IndexedDB nên tải lại trang vẫn còn.
+_accounts = get_connection("/app/accounts.db")
+init_db(_accounts)
+_saved_changes = _accounts.total_changes
+
+
+def _open(conn: sqlite3.Connection, user_id: int, username: str) -> dict:
+    """Mở dữ liệu của một người dùng cho mọi màn hình."""
+    global _conn, _user_id, _cache, _chat, _messages
+    _conn = conn
+    _user_id = user_id
+    _cache = load_search_cache(conn, user_id)
+    _chat = ChatAssistant(conn, user_id, _cache)
+    _messages = []
+    return {"username": username, "language": get_language()}
+
+
+def demo(username: str = "demo_zh") -> dict:
+    """Mở tài khoản mẫu trong bộ nhớ, luôn là dữ liệu ban đầu."""
+    conn = get_connection(":memory:")
+    init_db(conn)
+    # Mật khẩu mẫu ai cũng biết nên không cần băm nhiều vòng.
+    iterations, auth._PBKDF2_ITERATIONS = auth._PBKDF2_ITERATIONS, 1
+    try:
+        user_id = seed(conn, username=username)
+    finally:
+        auth._PBKDF2_ITERATIONS = iterations
+    return _open(conn, user_id, username)
+
+
+def sign_in(username: str, password: str) -> dict:
+    """Đăng nhập tài khoản riêng hoặc tài khoản mẫu."""
+    username = username.strip()
+    error = validate_login(username, password)
+    if error:
+        return {"error": error}
+    if username in ACCOUNTS and password == PASSWORD:
+        return demo(username)
+    user_id = auth.login(_accounts, username, password)
+    if user_id is None:
+        return {"error": "error.login_failed"}
+    set_language(auth.get_user_language(_accounts, user_id))
+    return _open(_accounts, user_id, username)
+
+
+def sign_up(username: str, password: str, confirm: str) -> dict:
+    """Tạo tài khoản riêng rồi đăng nhập luôn."""
+    username = username.strip()
+    error = validate_registration(username, password, confirm)
+    if error:
+        return {"error": error}
+    taken = _accounts.execute(
+        "SELECT 1 FROM users WHERE username = ?", (username,)
+    ).fetchone()
+    if taken or username in ACCOUNTS:
+        return {"error": "error.user_exists"}
+    user_id = auth.register(_accounts, username, password)
+    auth.set_user_language(_accounts, user_id, get_language())
+    return _open(_accounts, user_id, username)
+
+
+def sign_out() -> None:
+    """Bỏ dữ liệu của người dùng ra khỏi các màn hình."""
+    global _conn, _user_id, _cache, _chat, _messages
+    _conn = _user_id = _cache = _chat = None
+    _messages = []
+
+
+sign_out()
 
 
 def _this_month() -> str:
@@ -104,8 +185,10 @@ def _rows(transactions: list[dict]) -> list[dict]:
 
 
 def language(code: str) -> None:
-    """Đổi ngôn ngữ."""
+    """Đổi ngôn ngữ, tài khoản riêng thì nhớ cho lần sau."""
     set_language(code)
+    if _conn is _accounts:
+        auth.set_user_language(_accounts, _user_id, code)
 
 
 def _change(now: float, before: float) -> float | None:
@@ -303,26 +386,33 @@ def save_budget(category_id: int, month: str, text: str) -> dict:
     return {"message": "budget.saved"}
 
 
-def assistant(questions: list[str]) -> dict:
-    """Cảnh báo theo luật và câu trả lời cho các câu đã hỏi."""
+def assistant() -> dict:
+    """Cảnh báo theo luật và cuộc chat."""
     return {
         "alerts": analyze(_conn, _user_id, _this_month()),
-        "answers": [
-            {"question": text, "answer": ask(_conn, _user_id, text)}
-            for text in questions
-        ],
+        "messages": _messages,
     }
+
+
+def chat(text: str) -> None:
+    """Gửi một câu cho trợ lý và lưu câu trả lời."""
+    _messages.append({"question": text, "answer": _chat.reply(text)})
 
 
 _ACTIONS = {
     action.__name__: action
     for action in (
-        language, home, filters, search, transaction, suggest, save,
-        remove, csv_text, stats, budgets, save_budget, assistant,
+        demo, sign_in, sign_up, sign_out, language, home, filters,
+        search, transaction, suggest, save, remove, csv_text,
+        stats, budgets, save_budget, assistant, chat,
     )
 }
 
 
 def call(name: str, arguments: str) -> str:
-    """Nhận lời gọi từ JavaScript, trao đổi bằng JSON."""
-    return json.dumps(_ACTIONS[name](*json.loads(arguments)))
+    """Nhận lời gọi từ JavaScript, báo kèm có dữ liệu cần lưu không."""
+    global _saved_changes
+    result = _ACTIONS[name](*json.loads(arguments))
+    changed = _accounts.total_changes != _saved_changes
+    _saved_changes = _accounts.total_changes
+    return json.dumps({"result": result, "changed": changed})

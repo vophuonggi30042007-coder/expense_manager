@@ -13,7 +13,8 @@
 - 圓餅圖和每月比較長條圖
 - 每一類的預算和進度條
 - 輸入備註，AI 自動選類別
-- AI 助理：六種提醒，也可以問問題
+- AI 助理：六種提醒
+- 用聊天記帳和提問：「昨天早餐 50，午餐 120」、「可以買 500 的書嗎？」、「怎麼省錢？」
 - 匯出 CSV
 - 繁體中文、英文、越南文隨時切換
 
@@ -24,7 +25,7 @@
 | 第 14 章 檔案結構 | 反向索引、雜湊表 | `search_index.py` |
 | 第 8、9 章 演算法 | 合併排序、二分搜尋、Big-O 比較 | `sorting_search.py`、`run_benchmark.py` |
 | 第 15 章 資料庫 | SQLite、SQL 統計 | `database.py`、`transactions.py`、`stats.py`、`budget.py` |
-| 第 20 章 人工智慧 | 單純貝氏分類、規則式代理人 | `category_ai.py`、`ai_assistant.py` |
+| 第 20 章 人工智慧 | 單純貝氏分類、規則式代理人、聊天意圖辨識 | `category_ai.py`、`ai_assistant.py`、`chat_ai.py` |
 
 畫面程式在 `ui/`，三種語言的文字在 `locales/`，測試在 `tests/`。
 
@@ -54,7 +55,7 @@ pytest -q
 
 ## 網頁版
 
-網頁版用 Pyodide 在瀏覽器裡執行同樣的 Python 程式（`web/bridge.py`）。資料只在瀏覽器裡，重新整理就會還原。完整功能請用桌面版。
+網頁版用 Pyodide 在瀏覽器裡執行同樣的 Python 程式（`web/bridge.py`）。可以直接用示範帳號，也可以註冊自己的帳號，資料存在自己的瀏覽器裡。完整功能請用桌面版。
 
 ## 使用的工具
 

@@ -32,6 +32,9 @@ expense_manager/
 ├── budget.py
 ├── ai_assistant.py
 ├── category_ai.py     # đoán danh mục từ ghi chú (Naive Bayes)
+├── chat_parse.py      # đọc ý định, ngày, số tiền trong câu chat
+├── chat_answers.py    # các câu trả lời chỉ đọc dữ liệu
+├── chat_ai.py         # trợ lý chat, có thể ghi dữ liệu
 ├── export.py
 ├── i18n.py
 ├── settings.py        # đọc, ghi settings.json
@@ -212,6 +215,15 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - `build_predictor(conn, user_id)`: học ví dụ ban đầu của danh mục mặc định (trọng số 1) và giao dịch của đúng người dùng đó (trọng số 3), nên sửa danh mục là lần sau AI đoán theo.
 - Form thêm giao dịch: gõ ghi chú thì tự chọn loại và danh mục, hiện `tx.ai_category`. Người dùng đã tự chọn hoặc đang sửa giao dịch cũ thì AI không ghi đè.
 
+### 11.2 Trợ lý chat (chat_parse.py, chat_answers.py, chat_ai.py)
+- `ChatAssistant(conn, user_id, cache).reply(text, *, today=None) -> str`. `today` là `date`, mặc định là hôm nay. Chạy hoàn toàn trên máy, không gọi dịch vụ ngoài, không phải mô hình ngôn ngữ lớn.
+- `Message` bỏ dấu câu chat rồi tách ngày, khoảng thời gian, số tiền và ý định bằng từ khóa của cả ba ngôn ngữ. Có nhiều số thì lấy số có đơn vị tiền, không có thì lấy số lớn nhất. Ngày sai thì trả `error.invalid_date` và không ghi gì.
+- Ghi giao dịch khi câu có số tiền và nội dung, không phải câu hỏi: `午餐 120`, `昨天早餐 50，午餐 120`. Danh mục chọn theo thứ tự: tên danh mục tự tạo, Naive Bayes, tên danh mục có sẵn, cuối cùng là `other`. Danh mục sắp vượt hoặc đã vượt ngân sách thì nhắc ngay.
+- `復原` xóa đúng lần ghi gần nhất bằng chat. `改成購物` đổi danh mục của khoản vừa ghi, lần sau Naive Bayes đoán theo.
+- Trả lời: tổng chi theo thời gian, danh mục hoặc từ khóa (inverted index), chi nhiều nhất, số dư, ngân sách, số tiền mỗi ngày còn được chi, dự báo cuối tháng, khoản tăng so với tháng trước, có nên mua món này không (theo ngân sách danh mục và số dư tháng).
+- Đặt hạn mức tháng này: `飲食預算 7000`.
+- Câu không hiểu thì trả `chat.help`. Giao diện lưu câu trả lời, không gọi `reply` lại khi vẽ lại màn hình.
+
 ## 12. export.py
 
 - `export_csv(conn, user_id, path, *, month=None) -> int`: ghi file CSV và trả số dòng dữ liệu đã ghi, không tính dòng tiêu đề.
@@ -267,7 +279,8 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 
 ### 14.4 Bản web dùng thử
 - `index.html` và `web/` chạy trên GitHub Pages. Trình duyệt tải Pyodide (Python bản WebAssembly) rồi chạy chính các module của dự án; `web/bridge.py` là cầu nối, `web/app.js` chỉ vẽ màn hình.
-- Dùng tài khoản mẫu `demo_zh` trong database `:memory:`, tải lại trang là về dữ liệu ban đầu. Không có đăng nhập, quản lý danh mục và biểu đồ matplotlib như bản desktop.
+- Đăng ký, đăng nhập bằng `auth.py`. Tài khoản riêng nằm trong một file SQLite, chép vào IndexedDB của trình duyệt sau mỗi lần ghi, nên không đồng bộ sang máy khác. Tab khác vừa lưu thì tab này tải lại, tránh ghi đè.
+- Tài khoản mẫu `demo_zh` nằm trong database `:memory:`, đăng xuất hoặc tải lại trang là về dữ liệu ban đầu. Bản web không có quản lý danh mục và biểu đồ matplotlib như bản desktop.
 
 ## 15. Quy tắc code
 

@@ -74,7 +74,9 @@ class MainView(ttk.Frame):
         )
         self.stats = StatsTab(self.notebook, conn, user_id, self.cache)
         self.budget = BudgetTab(self.notebook, conn, user_id)
-        self.assistant = AssistantTab(self.notebook, conn, user_id)
+        self.assistant = AssistantTab(
+            self.notebook, conn, user_id, self.cache
+        )
         self.tabs = {
             "menu.home": self.home,
             "menu.transactions": self.transactions,

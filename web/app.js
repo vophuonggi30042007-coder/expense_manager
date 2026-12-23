@@ -1,5 +1,5 @@
 // Màn hình của bản web. Mọi tính toán do các file Python trong dự án làm.
-import * as art from "./art.js?v=6";
+import * as art from "./art.js?v=8";
 
 const VERSION = "314.0.8";
 const SOURCES = [
@@ -7,7 +7,8 @@ const SOURCES = [
   `https://unpkg.com/pyodide@${VERSION}/`,
 ];
 const MODULES = [
-  "ai_assistant", "auth", "budget", "category_ai", "database", "export",
+  "ai_assistant", "auth", "budget", "category_ai", "chat_ai",
+  "chat_answers", "chat_parse", "database", "export",
   "i18n", "search_index", "seed_data", "sorting_search", "stats",
   "transactions", "ui/__init__", "ui/forms",
 ];
@@ -34,19 +35,32 @@ const PAGES = {
 // Chữ chỉ có ở bản web; phần còn lại lấy từ locales/ của ứng dụng.
 const WEB_TEXT = {
   zh_TW: {
+    unsaved: "無法儲存資料，重新整理後會消失。",
     failed: "無法啟動，請檢查網路後重新整理。",
-    intro: "這是你這個月的收支狀況。",
+    intro: "這是你這個月的收支狀況。", demo: "使用示範帳號（不用註冊）",
+    or: "或", wait: "請稍等…",
+    hint: "帳號和資料只存在這個瀏覽器裡。換裝置看不到，忘記密碼也無法找回。",
     than: "比上個月", last: "上個月", all: "查看全部", total: "總支出",
   },
   en: {
+    unsaved: "Your data could not be saved and will be lost on reload.",
     failed: "Could not start. Check your connection and reload.",
     intro: "Here is how your money is doing this month.",
+    demo: "Try the demo account (no sign-up)", or: "or",
+    wait: "Please wait…",
+    hint: "Your account and data stay in this browser only. They do not "
+      + "follow you to other devices, and a lost password cannot be recovered.",
     than: "vs last month", last: "Last month", all: "View all",
     total: "Total",
   },
   vi: {
+    unsaved: "Không lưu được dữ liệu, tải lại trang sẽ mất.",
     failed: "Không khởi động được. Kiểm tra mạng rồi tải lại trang.",
     intro: "Tình hình thu chi tháng này của bạn.",
+    demo: "Dùng tài khoản mẫu (không cần đăng ký)", or: "hoặc",
+    wait: "Chờ một chút…",
+    hint: "Tài khoản và dữ liệu chỉ nằm trong trình duyệt này. Đổi máy sẽ "
+      + "không thấy, quên mật khẩu thì không lấy lại được.",
     than: "so với tháng trước", last: "Tháng trước", all: "Xem tất cả",
     total: "Tổng chi",
   },
@@ -58,12 +72,17 @@ const dialog = $("dialog");
 const texts = {};
 const state = {
   language: "zh_TW", page: "menu.home", query: "", category: null,
-  month: null, sort: 0, statsMonth: null, budgetMonth: null, questions: [],
+  month: null, sort: 0, statsMonth: null, budgetMonth: null,
+  user: null, registering: false,
 };
+const CLEAN_STATE = { ...state };
 let python;
 
 function call(name, ...values) {
-  return JSON.parse(python(name, JSON.stringify(values)));
+  const { result, changed } =
+    JSON.parse(python(name, JSON.stringify(values)));
+  if (changed) saveAccounts();
+  return result;
 }
 
 function t(key, values = {}) {
@@ -212,7 +231,8 @@ function showHome() {
         change(data.expenseChange, false), "bag")),
     el("div", { className: "heading" }, el("h3", {}, t("home.recent")),
       button(web("all"), () => go("menu.transactions"), "small")),
-    table(data.rows));
+    data.rows.length ? table(data.rows)
+      : el("div", { className: "card muted" }, t("tx.list_empty")));
 }
 
 let notice = null;
@@ -448,37 +468,46 @@ function showBudget() {
 }
 
 function showAssistant() {
-  const data = call("assistant", state.questions);
+  const data = call("assistant");
   const colors = { critical: "red", warning: "amber", info: "blue" };
   const send = (text) => {
     if (!text.trim()) return;
-    state.questions.push(text.trim());
+    call("chat", text.trim());
     render();
+    if (matchMedia("(min-width: 761px)").matches) $("chat-input").focus();
   };
-  const input = el("input", { "aria-label": t("assistant.ask_placeholder") });
+  const examples = ["add", "spent", "afford", "daily", "saving", "top"]
+    .map((name) => t(`assistant.example_${name}`));
+  const input = el("input", {
+    id: "chat-input", autocomplete: "off",
+    placeholder: t("chat.placeholder"), "aria-label": t("chat.placeholder"),
+  });
+  const bubble = (text, side) => el("p", { className: `bubble ${side}` }, text);
+  const messages = data.messages.flatMap(({ question, answer }) =>
+    [bubble(question, "me"), bubble(answer, "bot")]);
+  const log = el("div", { className: "log", role: "log" },
+    bubble(t("chat.help"), "bot"), ...messages);
   page.append(el("h2", {}, t("menu.assistant")),
-    el("div", { className: "two" },
+    el("div", { className: "assistant" },
+      el("section", { className: "card chat" }, log,
+        el("div", { className: "examples" },
+          ...examples.map((text) => button(text, () => send(text), "small"))),
+        el("form", {
+          className: "chat-form",
+          onsubmit: (event) => { event.preventDefault(); send(input.value); },
+        }, input, el("button", { className: "button primary" },
+          t("assistant.ask_button")))),
       el("section", {}, el("h3", { style: "margin-top:0" },
         t("assistant.alerts")),
         ...data.alerts.map((alert) => el("div", { className: "card alert" },
           el("b", { className: colors[alert.severity] },
             t(`assistant.severity.${alert.severity}`)), alert.message)),
         data.alerts.length ? "" : el("div", { className: "card alert green" },
-          t("assistant.no_alerts"))),
-      el("section", {}, el("h3", { style: "margin-top:0" },
-        t("assistant.ask_placeholder")),
-        el("form", {
-          className: "bar", style: "flex-wrap:nowrap",
-          onsubmit: (event) => { event.preventDefault(); send(input.value); },
-        }, el("div", { className: "field grow", style: "min-width:0" }, input),
-          el("button", { className: "button primary" },
-            t("assistant.ask_button"))),
-        el("div", { className: "examples" }, ...["top", "budget", "compare"]
-          .map((name) => t(`assistant.example_${name}`))
-          .map((text) => button(text, () => send(text)))),
-        el("div", { className: "card log", role: "log" },
-          ...data.answers.flatMap(({ question, answer }) => [
-            el("p", { className: "blue" }, question), el("p", {}, answer)])))));
+          t("assistant.no_alerts")))));
+  // Kéo tới câu hỏi mới nhất để thấy cả câu hỏi lẫn câu trả lời.
+  if (messages.length) {
+    log.scrollTop = messages.at(-2).offsetTop - log.offsetTop - 12;
+  }
 }
 
 function renderShell() {
@@ -503,16 +532,130 @@ function renderShell() {
 
 function render() {
   renderShell();
+  document.body.classList.toggle("signed-out", !state.user);
+  $("user").textContent = state.user ?? "";
+  $("sign-out").textContent = t("common.logout");
   page.replaceChildren();
-  PAGES[state.page][0]();
+  if (state.user) PAGES[state.page][0](); else showLogin();
 }
 
-$("language").addEventListener("change", (event) => {
-  state.language = event.target.value;
-  if (!python) { renderShell(); return; }
-  call("language", state.language);
+function changeLanguage(code) {
+  state.language = code;
+  if (python) { call("language", code); render(); } else renderShell();
+}
+
+function enter(session) {
+  Object.assign(state, CLEAN_STATE,
+    { user: session.username, language: session.language });
+  render();
+  scrollTo(0, 0);
+}
+
+function showLogin() {
+  const creating = state.registering;
+  const field = (name, type, autocomplete) => {
+    const input = el("input", { type, autocomplete, maxLength: 60 });
+    return [input, el("label", { className: "field" }, t(name), input)];
+  };
+  const [username, usernameRow] =
+    field("auth.username", "text", "username");
+  const [password, passwordRow] = field("auth.password", "password",
+    creating ? "new-password" : "current-password");
+  const [confirm, confirmRow] =
+    field("auth.confirm_password", "password", "new-password");
+  const message = el("p", { className: "red", role: "alert" });
+  const submit = el("button", { className: "button primary" },
+    t(creating ? "auth.register" : "auth.login"));
+  const language = $("language").cloneNode(true);
+  language.id = "login-language";
+  language.value = state.language;
+  language.addEventListener("change", () => changeLanguage(language.value));
+  page.append(el("div", { className: "login" },
+    el("div", { className: "card" },
+      el("div", { className: "login-top" },
+        document.querySelector(".logo svg").cloneNode(true),
+        el("h2", {}, t("app.title"))),
+      language,
+      el("form", {
+        onsubmit: async (event) => {
+          event.preventDefault();
+          message.textContent = "";
+          submit.disabled = true;
+          submit.textContent = web("wait");
+          // Băm mật khẩu mất khoảng một giây, để màn hình kịp vẽ lại trước.
+          await new Promise((done) => setTimeout(done, 60));
+          const session = creating
+            ? call("sign_up", username.value, password.value, confirm.value)
+            : call("sign_in", username.value, password.value);
+          if (!session.error) { enter(session); return; }
+          message.textContent = t(session.error);
+          submit.disabled = false;
+          submit.textContent = t(creating ? "auth.register" : "auth.login");
+          password.focus();
+        },
+      }, usernameRow, passwordRow, creating ? confirmRow : "", message,
+        submit),
+      el("p", { className: "muted switch" },
+        t(creating ? "auth.have_account" : "auth.no_account"), " ",
+        el("button", {
+          type: "button", className: "link",
+          onclick: () => { state.registering = !creating; render(); },
+        }, t(creating ? "auth.login" : "auth.register"))),
+      el("p", { className: "or muted" }, web("or")),
+      button(web("demo"), () => enter(call("demo")), "wide"),
+      el("p", { className: "muted hint" }, web("hint")))));
+}
+
+$("language").addEventListener("change", (event) =>
+  changeLanguage(event.target.value));
+$("sign-out").addEventListener("click", () => {
+  call("sign_out");
+  Object.assign(state, CLEAN_STATE, { language: state.language });
   render();
 });
+
+// Tài khoản riêng nằm trong một file SQLite, chép vào IndexedDB để giữ lại.
+const FILE = "/app/accounts.db";
+const tabs = new BroadcastChannel("expense_manager");
+let disk;
+let saving = Promise.resolve();
+
+function request(action) {
+  return new Promise((resolve, reject) => {
+    action.onsuccess = () => resolve(action.result);
+    action.onerror = () => reject(action.error);
+  });
+}
+
+async function storage(mode, act) {
+  const opening = indexedDB.open("expense_manager", 1);
+  opening.onupgradeneeded = () => opening.result.createObjectStore("files");
+  const database = await request(opening);
+  try {
+    const store = database.transaction("files", mode).objectStore("files");
+    return await request(act(store));
+  } finally { database.close(); }
+}
+
+function saveAccounts() {
+  const bytes = disk.readFile(FILE);
+  // Ghi lần lượt để bản cũ không đè lên bản mới.
+  saving = saving
+    .then(() => storage("readwrite", (store) => store.put(bytes, FILE)))
+    .then(() => tabs.postMessage("saved"), (error) => {
+      console.error(error);
+      alertUnsaved();
+    });
+}
+
+function alertUnsaved() {
+  const text = el("p", { className: "card red", role: "alert" },
+    web("unsaved"));
+  page.prepend(text);
+}
+
+// Tab khác vừa lưu thì tải lại, tránh hai tab ghi đè dữ liệu của nhau.
+tabs.addEventListener("message", () => location.reload());
 
 async function download(path) {
   const response = await fetch(path, { cache: "no-cache" });
@@ -548,6 +691,10 @@ async function start() {
   for (const [path, text] of files.flat()) {
     runtime.FS.writeFile(`/app/${path}`, text);
   }
+  disk = runtime.FS;
+  const saved = await storage("readonly", (store) => store.get(FILE))
+    .catch(() => undefined);
+  if (saved) disk.writeFile(FILE, saved);
   runtime.runPython("import sys; sys.path.insert(0, '/app')");
   python = runtime.pyimport("bridge").call;
   call("language", state.language);

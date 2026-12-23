@@ -250,9 +250,20 @@ def test_every_tab_works_in_every_language(app: App, language: str) -> None:
     assert len(app.view.stats.figures) == 2
 
     assistant = app.view.assistant
-    for name in ("top", "budget", "compare"):
+    names = (
+        "top", "budget", "compare", "add", "spent", "afford", "daily",
+        "saving",
+    )
+    for name in names:
         assistant.submit(t(f"assistant.example_{name}"))
-    assert t("answer.unknown") not in assistant.log.get("1.0", "end")
+    answers = [answer for _question, answer in assistant.messages]
+    assert t("chat.help") not in answers
+    assert t("chat.added") in assistant.log.get("1.0", "end")
+    # Mở lại thẻ không được ghi thêm giao dịch.
+    count = len(app.view.cache.search())
+    assistant.refresh_texts()
+    assistant.refresh_data()
+    assert len(app.view.cache.search()) == count == 2
 
 
 def test_database_error_does_not_crash(

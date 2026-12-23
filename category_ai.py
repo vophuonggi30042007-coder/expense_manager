@@ -15,7 +15,7 @@ _STARTERS = {
         "milk tea, snack, food, restaurant, supermarket, ăn sáng, ăn trưa, "
         "ăn tối, cơm, phở, bún, cà phê, trà sữa, đi siêu thị, trái cây, "
         "蛋餅, 雞排, 水餃, 宵夜, 甜點, 星巴克, 麥當勞, 便利商店, bánh mì, "
-        "pizza, bữa ăn, nước uống"
+        "pizza, bữa ăn, nước uống, 比薩, 披薩, snacks"
     ),
     "transport": (
         "公車票, 捷運, 火車票, 高鐵, 計程車, 加油, 停車費, YouBike, 機車, "
@@ -53,11 +53,13 @@ _STARTERS = {
 _USER_WEIGHT = 3
 _SMOOTHING = 0.05
 _MIN_CONFIDENCE = 0.5
+# Các từ đi với mọi danh mục nên không giúp phân loại.
+_IGNORED = {"買", "的", "給", "和", "了", "mua", "buy", "bought"}
 
 
 def _features(note: str) -> set[str]:
     """Tách ghi chú thành các từ không dấu, dùng lại của search_index."""
-    return {strip_accents(token) for token in normalize(note)}
+    return {strip_accents(token) for token in normalize(note)} - _IGNORED
 
 
 class CategoryPredictor:

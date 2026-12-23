@@ -40,6 +40,26 @@ button { cursor: pointer; }
   background: #fff; padding: 9px 10px; border: 1px solid var(--line);
   border-radius: 12px; width: 100%;
 }
+.account { display: flex; justify-content: space-between; gap: 8px; padding: 0 6px; }
+.account span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.link { border: 0; background: none; padding: 0; color: var(--primary-dark); font-weight: 700; white-space: nowrap; }
+.link:hover { text-decoration: underline; }
+.signed-out .side { display: none; }
+.signed-out main { max-width: none; }
+
+.login { min-height: calc(100vh - 56px); display: grid; place-items: center; }
+.login .card { width: min(430px, 100%); padding: 28px; display: grid; gap: 14px; }
+.login-top { display: flex; align-items: center; gap: 12px; }
+.login-top svg { width: 46px; flex: none; } .login-top h2 { margin: 0; font-size: 24px; }
+.login select { padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.login form { display: grid; gap: 12px; }
+.login [role="alert"]:empty { display: none; }
+.login .button { padding: 11px 18px; }
+.switch, .or { text-align: center; }
+.or { display: flex; align-items: center; gap: 12px; }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.hint { font-size: 14px; }
+
 main { flex: 1; min-width: 0; padding: 24px 26px 32px; max-width: 1360px; }
 h2 { font-size: 28px; line-height: 1.3; margin-bottom: 16px; }
 h3 { font-size: 18px; margin: 24px 0 10px; }
@@ -78,7 +98,7 @@ td.actions { text-align: right; white-space: nowrap; }
 .bar { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
 .field { display: grid; gap: 4px; }
 .field.grow { flex: 1; min-width: 200px; }
-.field input, .field select {
+.field input, .field select, .chat-form input {
   padding: 9px 12px; border: 1px solid var(--line); border-radius: 12px;
   background: #fff; width: 100%; min-width: 0;
 }
@@ -142,9 +162,16 @@ td .name { vertical-align: middle; }
 .donut b { font-size: 23px; font-weight: 800; line-height: 1.2; }
 .alert { margin-bottom: 8px; padding: 11px 18px; }
 .alert b { display: block; }
-.examples { display: grid; gap: 6px; margin: 10px 0; }
-.log { min-height: 170px; white-space: pre-line; }
-.log p + .blue { margin-top: 12px; }
+.assistant { display: grid; grid-template-columns: 1.7fr 1fr; gap: 18px; align-items: start; }
+.chat { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 118px); min-height: 440px; }
+.log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; min-height: 0; padding-right: 6px; }
+.bubble { max-width: 86%; padding: 10px 15px; border-radius: 18px; white-space: pre-line; overflow-wrap: anywhere; }
+.bubble.me { align-self: flex-end; color: #fff; background: linear-gradient(135deg, #7d5fe3, #5f41c8); border-bottom-right-radius: 6px; }
+.bubble.bot { align-self: flex-start; background: #f1e9fb; border-bottom-left-radius: 6px; }
+.examples { display: flex; flex-wrap: wrap; gap: 7px; }
+.chat-form { display: flex; gap: 8px; }
+.chat-form input { flex: 1; min-width: 0; }
+.chat-form .button { white-space: nowrap; }
 
 dialog {
   border: 0; border-radius: 14px; padding: 24px; width: min(440px, 94vw);
@@ -169,7 +196,7 @@ dialog h3 { margin: 0; }
   .figure p { white-space: normal; } .figure b { font-size: 23px; }
   .art { width: 52px; align-self: flex-start; }
 }
-@media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
+@media (max-width: 1000px) { .two, .assistant { grid-template-columns: 1fr; } }
 @media (max-width: 760px) {
   body { display: block; }
   .side { width: auto; height: auto; position: static; margin: 10px; padding: 14px 10px 10px; gap: 10px; }
@@ -184,6 +211,8 @@ dialog h3 { margin: 0; }
   .art { width: 46px; align-self: flex-start; }
   .pie { justify-content: center; }
   main { padding: 8px 12px 28px; }
+  .chat { height: 560px; padding: 14px; }
+  .bubble { max-width: 94%; font-size: 15px; }
   h2 { font-size: 23px; }
   .figures { gap: 8px; } .figures .card { padding: 10px 12px; font-size: 14px; }
   .figures b { font-size: 20px; }
