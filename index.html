@@ -4,21 +4,29 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>個人記帳管理</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2313253a'/%3E%3Cpath d='M3 9h2v4H3zm4-5h2v9H7zm4 3h2v6h-2z' fill='%235b9be6'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%236d4fd6'/%3E%3Cpath d='M3 9h2v4H3zm4-5h2v9H7zm4 3h2v6h-2z' fill='%23ffffff'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Nunito:wght@400..800&display=swap">
 <link rel="stylesheet" href="web/style.css">
 </head>
 <body>
 <nav class="side">
-  <h1 id="brand">個人記帳管理</h1>
+  <div class="logo">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="12" fill="#6d4fd6"/><path d="M11 29v-7M20 29V12M29 29V18" stroke="#fff" stroke-width="5" stroke-linecap="round"/></svg>
+    <h1 id="brand">個人記帳管理</h1>
+  </div>
   <div id="menu" class="menu"></div>
   <div class="side-foot">
-    <p id="note"></p>
-    <a href="https://github.com/vophuonggi30042007-coder/expense_manager" target="_blank" rel="noopener" id="source">GitHub</a>
     <select id="language" aria-label="Language">
       <option value="zh_TW">繁體中文</option>
       <option value="en">English</option>
       <option value="vi">Tiếng Việt</option>
     </select>
+    <div class="promo">
+      <p id="note"></p>
+      <a href="https://github.com/vophuonggi30042007-coder/expense_manager" target="_blank" rel="noopener" id="source">GitHub</a>
+      <div id="piggy"></div>
+    </div>
   </div>
 </nav>
 <main id="page" aria-live="polite">

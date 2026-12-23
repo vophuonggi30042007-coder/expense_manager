@@ -76,6 +76,7 @@ def _categories(category_type: str | None = None) -> list[dict]:
     return [
         {
             "id": row["id"],
+            "key": row["key"],
             "type": row["type"],
             "label": category_label(row["key"], row["name"]),
         }
@@ -86,14 +87,15 @@ def _categories(category_type: str | None = None) -> list[dict]:
 
 def _rows(transactions: list[dict]) -> list[dict]:
     """Định dạng giao dịch để hiện lên bảng."""
-    names = {item["id"]: item["label"] for item in _categories()}
+    categories = {item["id"]: item for item in _categories()}
     return [
         {
             "id": row["id"],
             "date": format_date(row["date"]),
             "type": row["type"],
             "typeLabel": t(f"common.{row['type']}"),
-            "category": names.get(row["category_id"], ""),
+            "category": categories[row["category_id"]]["label"],
+            "key": categories[row["category_id"]]["key"],
             "amount": format_money(row["amount"]),
             "note": row["note"] or "",
         }
@@ -106,17 +108,38 @@ def language(code: str) -> None:
     set_language(code)
 
 
+def _change(now: float, before: float) -> float | None:
+    """Phần trăm thay đổi so với tháng trước, None nếu tháng trước là 0."""
+    return round((now / before - 1) * 100, 1) if before else None
+
+
 def home() -> dict:
-    """Số liệu của trang chính."""
+    """Số liệu của trang chính, so với tháng trước."""
     month = _this_month()
     summary = monthly_summary(_conn, _user_id, month)
+    before = monthly_summary(_conn, _user_id, shift_month(month, -1))
+    statuses = get_budget_status(_conn, _user_id, month)
+    limit = sum(row["limit"] for row in statuses)
+    spent = sum(row["spent"] for row in statuses)
     return {
         "month": month,
         "income": format_money(summary["total_income"]),
         "expense": format_money(summary["total_expense"]),
         "balance": format_money(summary["balance"]),
-        "negative": summary["balance"] < 0,
-        "rows": _rows(_cache.search()[:10]),
+        "incomeChange": _change(
+            summary["total_income"], before["total_income"]
+        ),
+        "expenseChange": _change(
+            summary["total_expense"], before["total_expense"]
+        ),
+        "balanceBefore": format_money(before["balance"]),
+        "budgetLeft": format_money(round(limit - spent, 2)),
+        "budgetNegative": spent > limit,
+        "budgetUsed": round(spent / limit * 100, 1) if limit else None,
+        "rows": _rows(_cache.search()[:5]),
+        "slices": stats(month)["slices"],
+        "budgets": budgets(month)["items"][:4],
+        "alerts": analyze(_conn, _user_id, month),
     }
 
 
@@ -237,6 +260,7 @@ def stats(month: str) -> dict:
         "slices": [
             {
                 "label": labels[row[0]],
+                "key": row[1],
                 "share": row[3] / total,
                 "percent": f"{row[3] / total * 100:.1f}%",
                 "amount": format_money(row[3]),
@@ -266,6 +290,7 @@ def budgets(month: str) -> dict:
         "items": [
             {
                 "label": category_label(row["category_key"], row["category"]),
+                "key": row["category_key"],
                 "status": row["status"],
                 "percent": row["percent_used"],
                 "limit": format_money(row["limit"]),

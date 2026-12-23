@@ -4,7 +4,7 @@
 
 **[打開網頁版，直接試用](https://vophuonggi30042007-coder.github.io/expense_manager/)**
 
-![首頁](docs/images/home.png)
+![網頁版首頁](docs/images/web.png)
 
 ## 功能
 
