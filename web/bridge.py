@@ -6,8 +6,11 @@ Bản web dùng lại nguyên code tìm kiếm, sắp xếp, SQL và AI. Chỉ p
 
 import hashlib
 import json
+import random
 import sqlite3
-from datetime import date
+import time
+from collections.abc import Callable
+from datetime import date, timedelta
 
 
 def _pbkdf2_hmac(
@@ -51,10 +54,23 @@ from chat_ai import ChatAssistant
 from chat_answers import compare_total
 from database import get_connection, init_db
 from export import export_csv
+from goals import add_goal, delete_goal, deposit, list_goals
 from i18n import format_date, format_money, get_language, set_language, t
+from receipt import read_invoice, read_text
+from recurring import (
+    add_recurring,
+    delete_recurring,
+    list_recurring,
+    run_recurring,
+)
 from seed_data import ACCOUNTS, PASSWORD, seed
-from sorting_search import sort_transactions
-from stats import monthly_summary, total_by_category
+from sorting_search import (
+    binary_search_by_date,
+    linear_search,
+    slice_by_date,
+    sort_transactions,
+)
+from stats import monthly_summary, total_by_category, total_by_month
 from transactions import (
     add_transaction,
     delete_transaction,
@@ -89,6 +105,7 @@ def _open(conn: sqlite3.Connection, user_id: int, username: str) -> dict:
     _chat = ChatAssistant(conn, user_id, _cache)
     _messages = []
     return {
+        "recorded": run_recurring(conn, user_id, date.today(), _cache),
         "username": username,
         "language": get_language(),
         "demo": conn is not _accounts,
@@ -102,10 +119,33 @@ def demo(username: str = "demo_zh") -> dict:
     # Mật khẩu mẫu ai cũng biết nên không cần băm nhiều vòng.
     iterations, auth._PBKDF2_ITERATIONS = auth._PBKDF2_ITERATIONS, 1
     try:
-        user_id = seed(conn, username=username)
+        user_id = seed(conn, username=username, months=12)
     finally:
         auth._PBKDF2_ITERATIONS = iterations
+    _seed_plans(conn, user_id)
     return _open(conn, user_id, username)
+
+
+def _seed_plans(conn: sqlite3.Connection, user_id: int) -> None:
+    """Thêm khoản lặp lại và mục tiêu mẫu, chưa ghi vào tháng này."""
+    ids = {
+        row["key"]: row["id"]
+        for row in conn.execute(
+            "SELECT id, key FROM categories WHERE user_id = ?", (user_id,)
+        )
+    }
+    today = date.today()
+    month_end = date.fromisoformat(
+        f"{shift_month(_this_month(), 1)}-01"
+    ) - timedelta(days=1)
+    for key, amount, note, day in (
+        ("other", 4500, "房租", 5),
+        ("other", 499, "手機費", 12),
+        ("parttime", 6000, "打工薪水", 15),
+    ):
+        add_recurring(conn, user_id, ids[key], amount, note, day, month_end)
+    goal_id = add_goal(conn, user_id, "日本旅行", 10000, 5, today)
+    deposit(conn, user_id, goal_id, 3000)
 
 
 def sign_in(username: str, password: str) -> dict:
@@ -150,46 +190,67 @@ def resume(username: str) -> dict | None:
     return _open(_accounts, row["id"], username)
 
 
+def sign_out() -> None:
+    """Về tài khoản mẫu; trang cũ còn lưu trong trình duyệt vẫn gọi tên này."""
+    demo()
+
+
 def _this_month() -> str:
     """Trả tháng hiện tại."""
     return date.today().strftime("%Y-%m")
 
 
 def _categories(category_type: str | None = None) -> list[dict]:
-    """Liệt kê danh mục với nhãn đã dịch."""
+    """Liệt kê danh mục với nhãn đã dịch và số thứ tự màu."""
     rows = _conn.execute(
         "SELECT id, key, name, type FROM categories "
         "WHERE user_id = ? ORDER BY type, id",
         (_user_id,),
     ).fetchall()
-    return [
-        {
+    positions = {"expense": 0, "income": 0}
+    result = []
+    for row in rows:
+        result.append({
             "id": row["id"],
             "key": row["key"],
             "type": row["type"],
             "label": category_label(row["key"], row["name"]),
-        }
-        for row in rows
-        if category_type in (None, row["type"])
+            "color": positions[row["type"]],
+        })
+        positions[row["type"]] += 1
+    return [
+        item for item in result if category_type in (None, item["type"])
     ]
 
 
 def _rows(transactions: list[dict]) -> list[dict]:
-    """Định dạng giao dịch để hiện lên bảng."""
+    """Định dạng giao dịch để hiện thành danh sách."""
     categories = {item["id"]: item for item in _categories()}
     return [
         {
             "id": row["id"],
+            "day": row["date"],
             "date": format_date(row["date"]),
             "type": row["type"],
-            "typeLabel": t(f"common.{row['type']}"),
             "category": categories[row["category_id"]]["label"],
             "key": categories[row["category_id"]]["key"],
+            "color": categories[row["category_id"]]["color"],
             "amount": format_money(row["amount"]),
             "note": row["note"] or "",
         }
         for row in transactions
     ]
+
+
+def _day_totals(transactions: list[dict]) -> dict[str, str]:
+    """Thu trừ chi của từng ngày, để ghi ở đầu mỗi ngày."""
+    totals: dict[str, float] = {}
+    for row in transactions:
+        value = row["amount"] if row["type"] == "income" else -row["amount"]
+        totals[row["date"]] = totals.get(row["date"], 0) + value
+    return {
+        day: format_money(round(total, 2)) for day, total in totals.items()
+    }
 
 
 def language(code: str) -> None:
@@ -209,6 +270,7 @@ def home() -> dict:
     month = _this_month()
     summary = monthly_summary(_conn, _user_id, month)
     before = monthly_summary(_conn, _user_id, shift_month(month, -1))
+    recent = _cache.search()[:10]
     return {
         "month": month,
         "income": format_money(summary["total_income"]),
@@ -222,7 +284,8 @@ def home() -> dict:
         ),
         "balanceBefore": format_money(before["balance"]),
         "negative": summary["balance"] < 0,
-        "rows": _rows(_cache.search()[:10]),
+        "rows": _rows(recent),
+        "days": _day_totals(recent),
     }
 
 
@@ -240,16 +303,29 @@ def search(
     query: str,
     category_id: int | None,
     month: str | None,
+    start: str | None,
+    end: str | None,
     key: str,
     reverse: bool,
 ) -> dict:
-    """Tìm bằng inverted index, sắp xếp bằng merge sort tự cài."""
-    rows = _cache.search(
-        query=query,
-        category_id=category_id,
-        start_date=f"{month}-01" if month else None,
-        end_date=f"{month}-31" if month else None,
-    )
+    """Tìm bằng inverted index, lọc ngày bằng binary search, merge sort."""
+    if start and end and start > end:
+        return {
+            "rows": [],
+            "days": {},
+            "result": t("error.invalid_range"),
+            "steps": "",
+        }
+    if month:
+        start, end = f"{month}-01", f"{month}-31"
+    rows = _cache.search(query=query, category_id=category_id)
+    steps_text = ""
+    if start or end:
+        by_date = sort_transactions(rows, "date")
+        rows, steps = slice_by_date(by_date, start or None, end or None)
+        steps_text = t(
+            "tx.search_steps", binary=steps, linear=len(by_date)
+        )
     rows = sort_transactions(rows, key, reverse)
     total = sum(
         row["amount"] if row["type"] == "income" else -row["amount"]
@@ -262,7 +338,52 @@ def search(
     )
     return {
         "rows": _rows(rows),
+        "days": _day_totals(rows),
         "result": text if rows else t("tx.list_empty"),
+        "steps": steps_text,
+    }
+
+
+def speed_test(size: int) -> dict:
+    """So sánh tìm tuần tự với tìm nhị phân trên dữ liệu ngẫu nhiên."""
+    generator = random.Random(size)
+    transactions = [
+        {
+            "date": f"2026-{generator.randint(1, 12):02d}-"
+            f"{generator.randint(1, 28):02d}",
+        }
+        for _ in range(size)
+    ]
+    target = "2026-06-15"
+
+    def measure(action: Callable[[], object], times: int) -> float:
+        """Thời gian trung bình của một lần chạy, tính bằng mili giây."""
+        start = time.perf_counter()
+        for _ in range(times):
+            action()
+        return (time.perf_counter() - start) * 1000 / times
+
+    ordered: list[dict] = []
+    sort_time = measure(
+        lambda: ordered.extend(sort_transactions(transactions, "date")), 1
+    )
+    linear_time = measure(
+        lambda: linear_search(ordered, lambda row: row["date"] == target),
+        max(1, 20_000 // size),
+    )
+    # Một lần tìm nhị phân quá nhanh nên phải chạy nhiều lần mới đo được.
+    binary_time = measure(
+        lambda: binary_search_by_date(ordered, target), 2000
+    )
+    _rows_found, steps = slice_by_date(ordered, target, None)
+    return {
+        "size": f"{size:,}",
+        "sort": f"{sort_time:,.1f}",
+        "linearSteps": f"{size:,}",
+        "linear": f"{linear_time:,.3f}",
+        "binarySteps": steps,
+        "binary": f"{binary_time:,.4f}",
+        "times": f"{linear_time / max(binary_time, 1e-6):,.0f}",
     }
 
 
@@ -377,11 +498,15 @@ def stats(month: str) -> dict:
 def budgets(month: str) -> dict:
     """Trạng thái ngân sách trong tháng."""
     current = _this_month()
+    categories = _categories("expense")
+    colors = {item["id"]: item["color"] for item in categories}
     return {
         "months": [shift_month(current, 1 - step) for step in range(13)],
-        "categories": _categories("expense"),
+        "categories": categories,
         "items": [
             {
+                "category_id": row["category_id"],
+                "color": colors[row["category_id"]],
                 "label": category_label(row["category_key"], row["category"]),
                 "key": row["category_key"],
                 "status": row["status"],
@@ -417,12 +542,163 @@ def chat(text: str) -> None:
     _messages.append({"question": text, "answer": _chat.reply(text)})
 
 
+def scan(codes: list[str], text: str) -> dict:
+    """Hiểu mã QR hoặc chữ đọc từ ảnh hóa đơn, chưa lưu gì."""
+    today = date.today()
+    found = read_invoice(list(map(bytes.fromhex, codes)), today)
+    found = found or read_text(text, today)
+    guess = suggest(found["note"]) or suggest(text)
+    amount = found["amount"]
+    return {
+        **found,
+        "amount": format_money(amount) if amount else "",
+        "date": found["date"] or today.isoformat(),
+        "category": guess if guess and guess["type"] == "expense" else None,
+    }
+
+
+def trend(year: str | None) -> dict:
+    """Thu và chi từng tháng trong năm, từ tháng đầu tiên có dữ liệu."""
+    today = date.today()
+    years = {row["date"][:4] for row in _cache.id_table.values()}
+    years = sorted(years | {str(today.year)}, reverse=True)
+    year = year if year in years else years[0]
+    income = dict(total_by_month(_conn, _user_id, year, "income"))
+    expense = dict(total_by_month(_conn, _user_id, year, "expense"))
+    used = sorted({*income, *expense})
+    months = []
+    if used:
+        last = max(used[-1], _this_month() if year == years[0] else "")
+        months = [
+            f"{year}-{number:02d}"
+            for number in range(1, 13)
+            if used[0] <= f"{year}-{number:02d}" <= last
+        ]
+    return {
+        "year": year,
+        "years": years,
+        "months": [
+            {
+                "month": month,
+                "income": income.get(month, 0),
+                "expense": expense.get(month, 0),
+                "incomeText": format_money(income.get(month, 0)),
+                "expenseText": format_money(expense.get(month, 0)),
+                "balanceText": format_money(
+                    round(income.get(month, 0) - expense.get(month, 0), 2)
+                ),
+            }
+            for month in months
+        ],
+    }
+
+
+def plans() -> dict:
+    """Các khoản lặp lại và mục tiêu tiết kiệm."""
+    today = date.today()
+    categories = _categories()
+    colors = {item["id"]: item["color"] for item in categories}
+    return {
+        "categories": categories,
+        "recurring": [
+            {
+                "id": row["id"],
+                "color": colors[row["category_id"]],
+                "key": row["key"],
+                "type": row["type"],
+                "label": row["note"]
+                or category_label(row["key"], row["name"]),
+                "amount": format_money(row["amount"]),
+                "when": t(
+                    "recurring.next",
+                    day=row["day"],
+                    date=format_date(row["next"].isoformat()),
+                ),
+            }
+            for row in list_recurring(_conn, _user_id, today)
+        ],
+        "goals": [
+            {
+                "id": row["id"],
+                "name": row["name"],
+                "percent": row["percent"],
+                "status": row["status"],
+                "saved": t(
+                    "goal.saved_of",
+                    saved=format_money(row["saved"]),
+                    target=format_money(row["target"]),
+                ),
+                "monthly": t(
+                    "goal.monthly",
+                    months=row["months_left"],
+                    amount=format_money(row["monthly"]),
+                ) if row["status"] in ("on_track", "behind") else "",
+            }
+            for row in list_goals(_conn, _user_id, today)
+        ],
+    }
+
+
+def save_recurring(
+    category_id: int,
+    text: str,
+    note: str,
+    day: int,
+) -> dict:
+    """Thêm khoản lặp lại; đúng hôm nay thì ghi luôn."""
+    amount = parse_amount(text, get_language())
+    if amount is None:
+        return {"error": "error.invalid_amount"}
+    today = date.today()
+    add_recurring(
+        _conn, _user_id, category_id, amount, note.strip() or None, day, today
+    )
+    run_recurring(_conn, _user_id, today, _cache)
+    return {"message": "recurring.saved"}
+
+
+def remove_recurring(recurring_id: int) -> dict:
+    """Ngừng một khoản lặp lại."""
+    delete_recurring(_conn, _user_id, recurring_id)
+    return {"message": "recurring.stopped"}
+
+
+def save_goal(name: str, text: str, months: str) -> dict:
+    """Tạo mục tiêu tiết kiệm."""
+    target = parse_amount(text, get_language())
+    if not name.strip():
+        return {"error": "error.required"}
+    if target is None:
+        return {"error": "error.invalid_amount"}
+    if not months.strip().isdecimal() or not 1 <= int(months) <= 120:
+        return {"error": "error.invalid_months"}
+    add_goal(_conn, _user_id, name, target, int(months), date.today())
+    return {"message": "goal.created"}
+
+
+def add_deposit(goal_id: int, text: str) -> dict:
+    """Bỏ thêm tiền vào mục tiêu."""
+    amount = parse_amount(text, get_language())
+    if amount is None:
+        return {"error": "error.invalid_amount"}
+    deposit(_conn, _user_id, goal_id, amount)
+    return {"message": "goal.deposited"}
+
+
+def remove_goal(goal_id: int) -> dict:
+    """Xóa mục tiêu."""
+    delete_goal(_conn, _user_id, goal_id)
+    return {"message": "goal.deleted"}
+
+
 _ACTIONS = {
     action.__name__: action
     for action in (
-        demo, sign_in, sign_up, resume, language, home, filters,
+        demo, sign_in, sign_up, sign_out, resume, language, home, filters,
         search, transaction, suggest, save, remove, csv_text,
-        stats, budgets, save_budget, assistant, chat,
+        stats, budgets, save_budget, assistant, chat, scan, trend, plans,
+        save_recurring, remove_recurring, save_goal, add_deposit,
+        remove_goal, speed_test,
     )
 }
 

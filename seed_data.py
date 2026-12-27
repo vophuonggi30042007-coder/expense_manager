@@ -58,6 +58,8 @@ _CHINESE_NOTES = (
     "午餐便當",
     "唱 KTV",
 )
+# Tháng càng xa thì chi khác đi một chút, để biểu đồ cả năm có lên xuống.
+_TREND = (1, 1, 1, 0.92, 1.1, 0.84, 1.18, 0.95, 0.78, 1.05, 0.9, 1.25)
 _BUDGETS = {
     "food": 6000,
     "shopping": 3000,
@@ -79,8 +81,9 @@ def seed(
     conn: sqlite3.Connection,
     today: date | None = None,
     username: str = "demo",
+    months: int = 3,
 ) -> int:
-    """Tạo một tài khoản mẫu và trả mã; đã có thì ném ValueError."""
+    """Tạo tài khoản mẫu có months tháng dữ liệu; đã có thì ném ValueError."""
     today = today or date.today()
     language = ACCOUNTS[username]
     user_id = register(conn, username, PASSWORD)
@@ -92,10 +95,12 @@ def seed(
             (user_id,),
         )
     }
-    for offset in (2, 1, 0):
+    for offset in reversed(range(months)):
         last = _months_back(today, offset)
         for index, (key, note, current, previous) in enumerate(_ITEMS):
             amount = current if offset == 0 else previous
+            if offset > 2 and key != "salary":
+                amount = round(amount * _TREND[offset % 12] / 5) * 5
             if amount == 0:
                 continue
             if language == "zh_TW":

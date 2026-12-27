@@ -35,6 +35,9 @@ expense_manager/
 ├── chat_parse.py      # đọc ý định, ngày, số tiền trong câu chat
 ├── chat_answers.py    # các câu trả lời chỉ đọc dữ liệu
 ├── chat_ai.py         # trợ lý chat, có thể ghi dữ liệu
+├── receipt.py         # hiểu mã QR và chữ trên hóa đơn
+├── recurring.py       # khoản lặp lại hằng tháng
+├── goals.py           # mục tiêu tiết kiệm
 ├── export.py
 ├── i18n.py
 ├── settings.py        # đọc, ghi settings.json
@@ -136,6 +139,7 @@ Mỗi giao dịch thuộc một danh mục. Người dùng thêm, đổi tên, x
 - `sort_transactions(transactions, key, reverse=False) -> list`: merge sort theo date hoặc amount.
 - `binary_search_by_date(sorted_list, target_date) -> int`: vị trí đầu tiên, không có trả -1. Danh sách sắp tăng dần.
 - `binary_search_by_amount(sorted_list, target_amount) -> int`
+- `slice_by_date(sorted_list, start_date, end_date) -> tuple[list, int]`: lấy khoảng ngày bằng hai lần tìm nhị phân, trả kèm số lần so sánh. Trang giao dịch của bản web dùng để lọc theo tháng hoặc từ ngày đến ngày, và hiện số lần so sánh.
 - `linear_search(transactions, predicate) -> list`
 - `benchmark(n_values=(1000, 10000, 100000)) -> dict`: so tìm tuyến tính với binary search bằng `time.perf_counter()`.
 - `benchmark_keyword(n_values=(1000, 10000, 100000)) -> dict`: so `search_keyword` với tìm tuyến tính trên ghi chú (không tính thời gian xây index, ghi riêng). Nhập `search_index` bên trong thân hàm này, không nhập ở đầu file, để tránh nhập vòng tròn (`search_index` đã nhập `sorting_search`).
@@ -224,6 +228,16 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 - Đặt hạn mức tháng này: `飲食預算 7000`.
 - Câu không hiểu thì trả `chat.help`. Giao diện lưu câu trả lời, không gọi `reply` lại khi vẽ lại màn hình.
 
+### 11.3 receipt.py (đọc hóa đơn)
+- `read_invoice(codes, today) -> dict | None`: đọc mã QR bên trái của hóa đơn điện tử Đài Loan (77 ký tự đầu: số hóa đơn, ngày Dân Quốc, mã ngẫu nhiên, hai số tiền hệ 16, hai mã số thuế, mã kiểm tra), rồi tên món theo bảng mã Big5, UTF-8 hoặc Base64.
+- `read_text(text, today) -> dict`: tìm số ở dòng tổng cộng (bỏ qua tạm tính, tiền khách đưa, tiền thối), ngày và tên cửa hàng.
+- Trong trình duyệt, `web/receipt.js` đọc mã QR bằng zxing-wasm; không có thì làm sạch bóng đổ, xoay thẳng ảnh rồi nhận dạng chữ bằng Tesseract (mạng nơ-ron LSTM). Ảnh không gửi đi đâu. Kết quả chỉ điền sẵn vào form, người dùng kiểm tra rồi mới lưu.
+
+### 11.4 recurring.py và goals.py
+- `run_recurring(conn, user_id, today, cache) -> int`: gọi khi mở tài khoản, ghi các khoản đã tới ngày kể cả tháng lỡ mở app, không ghi hai lần. Ngày 31 ở tháng ngắn là ngày cuối tháng. Khoản mới có ngày đã qua thì bắt đầu từ tháng sau.
+- Mục tiêu: `monthly = ceil(còn thiếu / số tháng còn lại)`, tháng tạo tính là tháng đầu. Trạng thái `on_track`, `behind`, `late`, `done`. Tiền bỏ vào mục tiêu không tính là chi tiêu.
+- Hiện chỉ bản web có màn hình cho các phần 11.3, 11.4 và biểu đồ cả năm.
+
 ## 12. export.py
 
 - `export_csv(conn, user_id, path, *, month=None) -> int`: ghi file CSV và trả số dòng dữ liệu đã ghi, không tính dòng tiêu đề.
@@ -280,7 +294,9 @@ Dự báo = đã chi ÷ số ngày đã qua (`today.day`) × số ngày trong th
 ### 14.4 Bản web dùng thử
 - `index.html` và `web/` chạy trên GitHub Pages. Trình duyệt tải Pyodide (Python bản WebAssembly) rồi chạy chính các module của dự án; `web/bridge.py` là cầu nối, `web/app.js` chỉ vẽ màn hình.
 - Đăng ký, đăng nhập bằng `auth.py`. Tài khoản riêng nằm trong một file SQLite, chép vào IndexedDB của trình duyệt sau mỗi lần ghi, nên không đồng bộ sang máy khác. Tab khác vừa lưu thì tab này tải lại, tránh ghi đè.
-- Mở trang là vào thẳng tài khoản mẫu `demo_zh` trong database `:memory:`; tải lại trang là về dữ liệu ban đầu. Nút đăng nhập / đăng ký ở cuối menu; đăng xuất thì quay về tài khoản mẫu. Tab đang đăng nhập được nhớ bằng `sessionStorage`. Trang thống kê có thêm so sánh tổng chi với tháng trước (`compare_total`). Bản web không có quản lý danh mục và biểu đồ matplotlib như bản desktop.
+- Mở trang là vào thẳng tài khoản mẫu `demo_zh` trong database `:memory:`; tải lại trang là về dữ liệu ban đầu. Nút đăng nhập / đăng ký ở cuối menu và trong trang cài đặt; đăng xuất thì hiện màn hình đăng nhập, từ đó quay lại được tài khoản mẫu. Khi khởi động, trang so số `v` với `index.html` mới nhất và tự tải lại nếu đang là bản cũ. Tab đang đăng nhập được nhớ bằng `sessionStorage`. Trang thống kê có thêm so sánh tổng chi với tháng trước (`compare_total`). Bản web không có quản lý danh mục và biểu đồ matplotlib như bản desktop.
+- Giao diện: năm mục (trang chủ, giao dịch, thống kê, ngân sách, trợ lý AI). Màn hình rộng dùng menu bên trái, điện thoại dùng thanh dưới cùng và nút + tròn. Giao dịch gom theo ngày, bấm vào một dòng để sửa hoặc xóa; bộ lọc nằm sau nút lọc. Ngân sách, mục tiêu tiết kiệm và khoản lặp lại là ba tab của một trang.
+- Trang cài đặt (bấm vào tên tài khoản): ngôn ngữ, đăng nhập / đăng xuất, xuất CSV toàn bộ giao dịch, bảng so sánh tốc độ tìm kiếm.
 
 ## 15. Quy tắc code
 

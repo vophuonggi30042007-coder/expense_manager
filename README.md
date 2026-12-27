@@ -15,6 +15,9 @@
 - 輸入備註，AI 自動選類別
 - AI 助理：六種提醒
 - 用聊天記帳和提問：「昨天早餐 50，午餐 120」、「可以買 500 的書嗎？」、「怎麼省錢？」
+- 拍收據自動填金額：先讀電子發票 QR code，沒有的話用文字辨識（網頁版）
+- 每月固定收支自動記錄、存錢目標（網頁版）
+- 一整年的收支趨勢圖（網頁版）
 - 匯出 CSV
 - 繁體中文、英文、越南文隨時切換
 
@@ -23,9 +26,9 @@
 | 章節 | 方法 | 檔案 |
 | --- | --- | --- |
 | 第 14 章 檔案結構 | 反向索引、雜湊表 | `search_index.py` |
-| 第 8、9 章 演算法 | 合併排序、二分搜尋、Big-O 比較 | `sorting_search.py`、`run_benchmark.py` |
+| 第 8、9 章 演算法 | 合併排序、二分搜尋（日期篩選）、Big-O 速度比較 | `sorting_search.py`、`run_benchmark.py` |
 | 第 15 章 資料庫 | SQLite、SQL 統計 | `database.py`、`transactions.py`、`stats.py`、`budget.py` |
-| 第 20 章 人工智慧 | 單純貝氏分類、規則式代理人、聊天意圖辨識 | `category_ai.py`、`ai_assistant.py`、`chat_ai.py` |
+| 第 20 章 人工智慧 | 單純貝氏分類、規則式代理人、聊天意圖辨識、收據文字辨識 | `category_ai.py`、`ai_assistant.py`、`chat_ai.py`、`receipt.py` |
 
 畫面程式在 `ui/`，三種語言的文字在 `locales/`，測試在 `tests/`。
 
@@ -59,4 +62,4 @@ pytest -q
 
 ## 使用的工具
 
-開發時使用 GitHub Copilot 和 Claude 協助寫程式。
+開發時使用 GitHub Copilot 和 Claude 協助寫程式。讀收據用 [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) 和 [Tesseract.js](https://github.com/naptha/tesseract.js)。

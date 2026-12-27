@@ -9,6 +9,7 @@ from sorting_search import (
     binary_search_by_amount,
     binary_search_by_date,
     linear_search,
+    slice_by_date,
     sort_transactions,
 )
 
@@ -237,6 +238,38 @@ def test_binary_search_matches_linear_first_match_for_random_values() -> None:
         assert binary_search_by_amount(by_amount, target_amount) == (
             expected_amount_index
         )
+
+
+@pytest.mark.parametrize(
+    ("start", "end"),
+    [
+        ("2026-01-03", "2026-01-05"),
+        ("2026-01-03", None),
+        (None, "2026-01-05"),
+        (None, None),
+        ("2027-01-01", None),
+        (None, "2025-01-01"),
+        ("2026-01-05", "2026-01-05"),
+    ],
+)
+def test_slice_by_date_matches_linear_filter(
+    start: str | None,
+    end: str | None,
+) -> None:
+    """Xác nhận cắt nhị phân giống lọc từng dòng, với ít lần so sánh hơn."""
+    transactions = [
+        {"id": index, "date": f"2026-01-{index // 40 + 1:02d}"}
+        for index in range(400)
+    ]
+    rows, steps = slice_by_date(transactions, start, end)
+    assert rows == [
+        row
+        for row in transactions
+        if (start is None or row["date"] >= start)
+        and (end is None or row["date"] <= end)
+    ]
+    assert steps <= 18
+    assert slice_by_date([], start, end) == ([], 0)
 
 
 def test_linear_search_preserves_order_and_returns_empty_for_no_matches(

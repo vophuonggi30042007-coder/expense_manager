@@ -51,6 +51,26 @@ def init_db(conn: sqlite3.Connection) -> None:
             UNIQUE (user_id, category_id, month)
         );
 
+        CREATE TABLE IF NOT EXISTS recurring (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            category_id INTEGER NOT NULL REFERENCES categories(id),
+            amount REAL NOT NULL CHECK (amount > 0),
+            note TEXT,
+            day INTEGER NOT NULL CHECK (day BETWEEN 1 AND 31),
+            last_month TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS goals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id),
+            name TEXT NOT NULL,
+            target REAL NOT NULL CHECK (target > 0),
+            saved REAL NOT NULL DEFAULT 0,
+            months INTEGER NOT NULL CHECK (months > 0),
+            start_month TEXT NOT NULL
+        );
+
         CREATE INDEX IF NOT EXISTS idx_tx_user_date
             ON transactions(user_id, date);
         CREATE INDEX IF NOT EXISTS idx_tx_user_category

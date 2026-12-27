@@ -94,6 +94,46 @@ def binary_search_by_amount(
     return -1
 
 
+def _first_position(
+    sorted_list: list[Transaction],
+    target_date: str,
+    after: bool,
+) -> tuple[int, int]:
+    """Vị trí đầu tiên có ngày >= hoặc > target_date, và số lần so sánh."""
+    lo = 0
+    hi = len(sorted_list)
+    steps = 0
+    while lo < hi:
+        mid = (lo + hi) // 2
+        steps += 1
+        day = sorted_list[mid]["date"]
+        # Mỗi lần so sánh bỏ được một nửa số giao dịch còn lại.
+        if day < target_date or (after and day == target_date):
+            lo = mid + 1
+        else:
+            hi = mid
+    return lo, steps
+
+
+def slice_by_date(
+    sorted_list: list[Transaction],
+    start_date: str | None,
+    end_date: str | None,
+) -> tuple[list[Transaction], int]:
+    """Lấy khoảng ngày bằng hai lần tìm nhị phân, kèm số lần so sánh.
+
+    Danh sách phải xếp ngày tăng dần; None là không giới hạn đầu đó.
+    """
+    start, end, steps = 0, len(sorted_list), 0
+    if start_date is not None:
+        start, count = _first_position(sorted_list, start_date, False)
+        steps += count
+    if end_date is not None:
+        end, count = _first_position(sorted_list, end_date, True)
+        steps += count
+    return sorted_list[start:end], steps
+
+
 def linear_search(
     transactions: list[Transaction],
     predicate: Callable[[Transaction], bool],
